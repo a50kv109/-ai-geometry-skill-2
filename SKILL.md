@@ -128,4 +128,5 @@ const gsa = session.exportSolutionArtifact();
 - **Skill Passport**: [`docs/AI_GEOMETRY_SKILL_PASSPORT.md`](./docs/AI_GEOMETRY_SKILL_PASSPORT.md)
 - **Zero-Trust Artifact Protocol**: [`docs/GSA_SPECIFICATION.md`](./docs/GSA_SPECIFICATION.md)
 - **Geometric Invariant Evaluation (GIEM v0.1)**: [`docs/GIEM_V01_SPECIFICATION.md`](./docs/GIEM_V01_SPECIFICATION.md) — Isolated deterministic invariant evaluation engine (Level C isolation, not wired into `HeadlessGeometrySession`).
+- **Similarity Classes & Proportional Segments**: [`docs/SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md`](./docs/SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md) — Taxonomy of similar triangle configuration classes (S1–S4), general criteria (AA/SAS/SSS), direct/converse proportional segments theorem vs. Thales (1:1), and 2D Stand verification patterns.
 

@@ -77,3 +77,13 @@ To prevent false reasoning, external AI agents interacting with AI Geometry Skil
   - **Path Verification**: `constructionPathVerified` remains `NOT_VERIFIED` because path auditing via an immutable `ExecutionLog` is not implemented in v1.0.0.
   - **Specialization**: `VerifierService` is specifically tailored for the perpendicular bisector construction macro and is not a universal solver or verifier for arbitrary geometric construction sequences.
   - **Completeness**: Invariant and geometric checks (`verifyGeometry`) detect basic tampering, orthogonality violations, and missing objects, but do not provide formal proof against all possible complex/adversarial coordinate substitutions (no full Oracle-Leak proof).
+
+### 11. Parallel Macro Auto-Intersections vs Explicit `intersect()`
+- **Classification**: `IMPLEMENTATION BEHAVIOR / FUTURE TECH DEBT`
+- **Behavior**: Calling `construct('PARALLEL', { reference, through })` automatically computes and registers intersection points (`pt_par_<groupId>_int_*`, dynamically recomputed on `move()`) with existing segments, lines, and circles (`src/engines/parallelLine.ts`). Calling `session.intersect(lineAB, targetSeg)` afterwards computes and registers a separate static snapshot point (`pt_int_*`) at the exact same coordinates without deduplicating against `pt_par_*`.
+- **Policy**: Tracked as a known engine limitation; do not modify `intersect()` or `planParallelLine` behavior within documentation/UI tasks.
+
+### 12. Triangle Similarity & Ratio Predicates (`SIMILAR_TO`, `RATIO_EQUAL`)
+- **Classification**: `CAPABILITY GAP`
+- **Behavior**: `HeadlessGeometrySession.verify()` supports only `PERPENDICULAR_TO`, `PARALLEL_TO`, `EQUAL_LENGTH`, and `POINT_ON_CIRCLE`. Direct verification of `SIMILAR_TO`, `RATIO_EQUAL`, `COLLINEAR`, or automated structural recognition of similarity classes (`S1–S4`) is not implemented in the kernel. Agents must compose elementary checks (`PARALLEL_TO`, `PERPENDICULAR_TO`, `POINT_ON_CIRCLE`, `measure('SEGMENT_LENGTH')`) and explicitly mark the similarity deduction as `AGENT INTERPRETATION`.
+

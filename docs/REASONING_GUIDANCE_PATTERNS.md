@@ -172,6 +172,7 @@ To enable external agents to discover the skill during high-level planning, the 
 | :--- | :---: | :--- |
 | Metric properties, lengths, coordinates, circles | `STRUCTURE_RECOGNITION` $\to$ `DRA` | `create_point`, `connect`, `create_circle` |
 | Verification of right angles, collinearity, parallelism | `DRA` $\to$ `EPISTEMIC_SEPARATION` | `verify('PERPENDICULAR_TO')`, `verify('PARALLEL_TO')` |
+| Proportional segment transfer, similar triangles (S1–S4), 2D cross-sections | `STRUCTURE_RECOGNITION` $\to$ `STRATEGY_SELECTION` | `construct('PARALLEL')`, `intersect()`, `measure('SEGMENT_LENGTH')` (see [`SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md`](./SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md)) |
 | Ambiguity in polygon vertex naming or ordering | `CANONICAL_ORDERING` | `worldCanonicalOrdering` (Tier 1 vs Tier 3 separation) |
 | Missing connecting lines or altitudes | `AUXILIARY_CONSTRUCTION` | `construct('PERPENDICULAR')`, `construct('ANGLE_BISECTOR')` |
 | Need to verify numeric results without bias | `INDEPENDENT_VERIFICATION` | `measure('SEGMENT_LENGTH')` cross-checked with Shoelace/Heron |

@@ -38,6 +38,7 @@ import { EducationalCardView } from '../presentation/components/EducationalCardV
 import { evaluateThalesCard } from '../presentation/templates/thalesCardTemplate';
 import { FullGeometryState, createDefaultGeometryState } from '../engines/constructionCore';
 import { useI18n } from '../i18n';
+import { SimilarityReferenceSection } from './SimilarityReferenceSection';
 
 interface InteractiveTextbookProps {
   vertices: VertexPoint[];
@@ -69,7 +70,8 @@ type TopicCategory =
   | 'pi_ratio'
   | 'radian_ratio'
   | 'radians_scale'
-  | 'ratio_quiz';
+  | 'ratio_quiz'
+  | 'similarity';
 
 export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
   vertices,
@@ -204,6 +206,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
     { id: 'radian_ratio', label: t('textbook.cat.radian_ratio'), count: 2 },
     { id: 'radians_scale', label: t('textbook.cat.radians_scale'), count: 2 },
     { id: 'ratio_quiz', label: t('textbook.cat.ratio_quiz'), count: 5 },
+    { id: 'similarity', label: t('textbook.cat.similarity'), count: 4 },
   ];
 
   return (
@@ -1436,6 +1439,13 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               })()}
             </div>
           </div>
+        )}
+
+        {/* ========================================================
+            12. ПОДОБИЕ ТРЕУГОЛЬНИКОВ И ПРОПОРЦИОНАЛЬНЫЕ ОТРЕЗКИ
+            ======================================================== */}
+        {(activeCategory === 'all' || activeCategory === 'similarity') && (
+          <SimilarityReferenceSection />
         )}
 
       </div>

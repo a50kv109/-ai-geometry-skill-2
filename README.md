@@ -321,6 +321,7 @@ All documentation is located in the [`docs/`](./docs/) directory using relative 
 - [`docs/spectral_passport_schema.md`](./docs/spectral_passport_schema.md) — Spectral Passport Schema Hierarchy.
 - [`docs/REASONING_GUIDANCE_PATTERNS.md`](./docs/REASONING_GUIDANCE_PATTERNS.md) — Catalog of Agent Reasoning Guidance Patterns.
 - [`docs/GIEM_V01_SPECIFICATION.md`](./docs/GIEM_V01_SPECIFICATION.md) — Geometric Invariant Evaluation Module (GIEM v0.1) Specification, Contracts (C1–C3), Numerical Policy, and External Audit Report.
+- [`docs/SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md`](./docs/SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md) — Taxonomy of Similar Triangle Classes (S1–S4), General Criteria (AA/SAS/SSS), Direct/Converse Proportional Segments Theorem vs. Thales (1:1), and Stand Verification Patterns.
 
 ---
 

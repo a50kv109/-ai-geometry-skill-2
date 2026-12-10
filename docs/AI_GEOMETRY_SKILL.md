@@ -135,3 +135,4 @@ The following boundaries are documented as non-blocking capability gaps for v1.0
 | [CANONICAL_GEOMETRY_COORDINATES_AND_INVARIANTS.md](./CANONICAL_GEOMETRY_COORDINATES_AND_INVARIANTS.md) | Normative standard on extrinsic coordinates, perimeter parameterization, and intrinsic invariants |
 | [REASONING_GUIDANCE_PATTERNS.md](./REASONING_GUIDANCE_PATTERNS.md) | Catalog of agent reasoning guidance patterns (DRA, Structure Recognition, Strategies) |
 | [GIEM_V01_SPECIFICATION.md](./GIEM_V01_SPECIFICATION.md) | Geometric Invariant Evaluation Module (GIEM v0.1) Specification, Contracts (C1–C3), and Audit Report |
+| [SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md](./SIMILARITY_AND_PROPORTIONAL_SEGMENTS.md) | Similar Triangle Classes (S1–S4), General Criteria (AA/SAS/SSS), Proportional Segments vs. Thales (1:1), and 2D Stand Verification |
