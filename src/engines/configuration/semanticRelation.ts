@@ -7,6 +7,12 @@
 // 4. Strict Epistemic Separation: CONSTRUCTED vs DERIVED vs VERIFIED.
 
 import { FullGeometryState } from '../constructionCore';
+import {
+  GEOMETRY_MIN_ABSOLUTE_TOLERANCE,
+  getPointCoincidenceTolerance,
+  getScaleAwareTolerance,
+  isPointOnCircle,
+} from '../geometryIntersections';
 
 /**
  * Geometric construction operation types for Semantic Construction Contract (S-02).
@@ -195,25 +201,29 @@ export function extractSemanticConstructions(
   }
 
   // 3. Segments (Chords / Diameters)
+  const baseCirc = state.circles['base_circle'];
+  const baseCenter = baseCirc ? state.points[baseCirc.centerId] : undefined;
+  const baseRadius = baseCirc?.radius ?? state.R;
+  const diamTol = getScaleAwareTolerance(baseRadius, 0.015, GEOMETRY_MIN_ABSOLUTE_TOLERANCE);
+
   for (const seg of Object.values(state.segments)) {
     const p1 = state.points[seg.p1Id];
     const p2 = state.points[seg.p2Id];
     if (!p1 || !p2 || seg.p1Id === seg.p2Id) continue;
 
-    const d1 = Math.hypot(p1.x, p1.y);
-    const d2 = Math.hypot(p2.x, p2.y);
-    const p1On = Math.abs(d1 - state.R) < 1.0;
-    const p2On = Math.abs(d2 - state.R) < 1.0;
+    const p1On = Boolean(baseCirc && baseCenter && isPointOnCircle(p1, baseCenter, baseRadius));
+    const p2On = Boolean(baseCirc && baseCenter && isPointOnCircle(p2, baseCenter, baseRadius));
 
     // Both endpoints must strictly lie on the circumcircle to be a chord
     if (!p1On || !p2On) continue;
 
-    // Check diameter: length ~ 2R and midpoint passes through center (0, 0)
+    // Check diameter: length ~ 2R and midpoint passes through base circle center
     const isDiam = Boolean(
-      state.R &&
-      Math.abs(seg.length - 2 * state.R) < 1.5 &&
-      Math.abs(p1.x + p2.x) < 1.5 &&
-      Math.abs(p1.y + p2.y) < 1.5
+      baseRadius > GEOMETRY_MIN_ABSOLUTE_TOLERANCE &&
+      baseCenter &&
+      Math.abs(seg.length - 2 * baseRadius) < diamTol &&
+      Math.abs(p1.x + p2.x - 2 * baseCenter.x) < diamTol &&
+      Math.abs(p1.y + p2.y - 2 * baseCenter.y) < diamTol
     );
 
     constituency: constructions.push(
@@ -433,19 +443,21 @@ export function extractSemanticRelations(
   const pB = state.points['B'] || state.points['pt_B'];
   const pC = state.points['C'] || state.points['pt_C'];
 
-  if (pA && pB && pC) {
-    const dA = Math.hypot(pA.x, pA.y);
-    const dB = Math.hypot(pB.x, pB.y);
-    const dC = Math.hypot(pC.x, pC.y);
+  const baseCircRel = state.circles['base_circle'];
+  const baseCenterRel = baseCircRel ? state.points[baseCircRel.centerId] : undefined;
+  const baseRadiusRel = baseCircRel?.radius ?? state.R;
+  const pointSepTol = getPointCoincidenceTolerance(baseRadiusRel);
+  const diamTolRel = getScaleAwareTolerance(baseRadiusRel, 0.015, GEOMETRY_MIN_ABSOLUTE_TOLERANCE);
 
-    const aOnCircle = Math.abs(dA - state.R) < 1.0;
-    const bOnCircle = Math.abs(dB - state.R) < 1.0;
-    const cOnCircle = Math.abs(dC - state.R) < 1.0;
+  if (pA && pB && pC && baseCircRel && baseCenterRel) {
+    const aOnCircle = isPointOnCircle(pA, baseCenterRel, baseRadiusRel);
+    const bOnCircle = isPointOnCircle(pB, baseCenterRel, baseRadiusRel);
+    const cOnCircle = isPointOnCircle(pC, baseCenterRel, baseRadiusRel);
 
     const dAB = Math.hypot(pA.x - pB.x, pA.y - pB.y);
     const dBC = Math.hypot(pB.x - pC.x, pB.y - pC.y);
     const dCA = Math.hypot(pC.x - pA.x, pC.y - pA.y);
-    const distinct = dAB > 1e-3 && dBC > 1e-3 && dCA > 1e-3;
+    const distinct = dAB > pointSepTol && dBC > pointSepTol && dCA > pointSepTol;
 
     if (aOnCircle && bOnCircle && cOnCircle && distinct) {
       relations.push(
@@ -480,19 +492,18 @@ export function extractSemanticRelations(
     const p2 = state.points[seg.p2Id];
     if (!p1 || !p2 || seg.p1Id === seg.p2Id) continue;
 
-    const dist1 = Math.hypot(p1.x, p1.y);
-    const dist2 = Math.hypot(p2.x, p2.y);
-    const p1OnCircle = Math.abs(dist1 - state.R) < 1.0;
-    const p2OnCircle = Math.abs(dist2 - state.R) < 1.0;
+    const p1OnCircle = Boolean(baseCircRel && baseCenterRel && isPointOnCircle(p1, baseCenterRel, baseRadiusRel));
+    const p2OnCircle = Boolean(baseCircRel && baseCenterRel && isPointOnCircle(p2, baseCenterRel, baseRadiusRel));
 
     // Both endpoints must strictly lie on the circumcircle to be a chord
     if (!p1OnCircle || !p2OnCircle) continue;
 
     const isDiam = Boolean(
-      state.R &&
-      Math.abs(seg.length - 2 * state.R) < 1.5 &&
-      Math.abs(p1.x + p2.x) < 1.5 &&
-      Math.abs(p1.y + p2.y) < 1.5
+      baseRadiusRel > GEOMETRY_MIN_ABSOLUTE_TOLERANCE &&
+      baseCenterRel &&
+      Math.abs(seg.length - 2 * baseRadiusRel) < diamTolRel &&
+      Math.abs(p1.x + p2.x - 2 * baseCenterRel.x) < diamTolRel &&
+      Math.abs(p1.y + p2.y - 2 * baseCenterRel.y) < diamTolRel
     );
 
     verifiedChords.push({ seg, p1, p2, isDiameter: isDiam });
@@ -563,9 +574,10 @@ export function extractSemanticRelations(
   }
 
   // 5. INSCRIBED ANGLES
-  const pointsOnCircle = Object.values(state.points).filter(
-    (pt) => Math.abs(Math.hypot(pt.x, pt.y) - state.R) < 1.0
-  );
+  const pointsOnCircle =
+    baseCircRel && baseCenterRel
+      ? Object.values(state.points).filter((pt) => isPointOnCircle(pt, baseCenterRel, baseRadiusRel))
+      : [];
 
   for (const v of pointsOnCircle) {
     for (const chord of verifiedChords) {
@@ -579,7 +591,7 @@ export function extractSemanticRelations(
 
       const len1 = Math.hypot(dx1, dy1);
       const len2 = Math.hypot(dx2, dy2);
-      if (len1 < 1e-3 || len2 < 1e-3) continue;
+      if (len1 <= pointSepTol || len2 <= pointSepTol) continue;
 
       const cosVal = Math.max(-1, Math.min(1, (dx1 * dx2 + dy1 * dy2) / (len1 * len2)));
       const angleRad = Math.acos(cosVal);

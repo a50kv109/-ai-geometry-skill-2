@@ -4,6 +4,7 @@
 
 import { FullGeometryState } from '../constructionCore';
 import { computeGeometryBase } from '../geometryState';
+import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE, getScaleAwareTolerance, isPointOnCircle } from '../geometryIntersections';
 import { DerivedChordArcRelation, CentralInscribedAngleRelation } from './researchTypes';
 
 const EPSILON = 1e-4;
@@ -17,8 +18,16 @@ export function deriveChordArcRelations(
   scale: number = 1.0
 ): DerivedChordArcRelation[] {
   const relations: DerivedChordArcRelation[] = [];
-  const R_mm = state.R * scale;
+  const baseCirc = state.circles['base_circle'];
+  const baseCenter = baseCirc ? state.points[baseCirc.centerId] : undefined;
+  const baseR = baseCirc?.radius ?? state.R;
+  if (!baseCirc || !baseCenter || !Number.isFinite(baseR) || baseR <= GEOMETRY_MIN_ABSOLUTE_TOLERANCE) {
+    return relations;
+  }
+
+  const R_mm = baseR * scale;
   const circumference = 2 * Math.PI * R_mm;
+  const diamMmTol = getScaleAwareTolerance(R_mm, 0.01, GEOMETRY_MIN_ABSOLUTE_TOLERANCE);
 
   // Inspect all segments in the geometry state
   for (const seg of Object.values(state.segments)) {
@@ -27,16 +36,14 @@ export function deriveChordArcRelations(
     if (!p1 || !p2) continue;
 
     // Both endpoints must strictly lie on the circumcircle
-    const dist1 = Math.hypot(p1.x, p1.y);
-    const dist2 = Math.hypot(p2.x, p2.y);
-    const p1OnCircle = Math.abs(dist1 - state.R) < 1.0;
-    const p2OnCircle = Math.abs(dist2 - state.R) < 1.0;
+    const p1OnCircle = isPointOnCircle(p1, baseCenter, baseR);
+    const p2OnCircle = isPointOnCircle(p2, baseCenter, baseR);
 
     if (!p1OnCircle || !p2OnCircle) continue;
 
-    // Angle theta in radians relative to center (0, 0)
-    const angle1 = Math.atan2(p1.y, p1.x);
-    const angle2 = Math.atan2(p2.y, p2.x);
+    // Angle theta in radians relative to circle center
+    const angle1 = Math.atan2(p1.y - baseCenter.y, p1.x - baseCenter.x);
+    const angle2 = Math.atan2(p2.y - baseCenter.y, p2.x - baseCenter.x);
 
     let angleDiffRad = Math.abs(angle1 - angle2);
     if (angleDiffRad > Math.PI) {
@@ -54,7 +61,7 @@ export function deriveChordArcRelations(
     const chordLength_mm = seg.length * scale;
     const theoreticalChordLength = 2 * R_mm * Math.sin(minorArcRad / 2);
 
-    const isDiameter = Math.abs(minorArcDeg - 180) < 0.5 || Math.abs(chordLength_mm - 2 * R_mm) < 1.0;
+    const isDiameter = Math.abs(minorArcDeg - 180) < 0.5 || Math.abs(chordLength_mm - 2 * R_mm) < diamMmTol;
     const ratio = chordLength_mm / (2 * R_mm);
 
     relations.push({

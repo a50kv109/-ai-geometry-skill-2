@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "ai-geometry-skill/contracts": ["./src/contracts/index.ts"]
+    }
+  },
+  "include": [
+    "src/headless/**/*.ts",
+    "src/kernel/**/*.ts",
+    "src/environment/**/*.ts",
+    "src/tools/**/*.ts",
+    "src/adapters/**/*.ts",
+    "src/engines/giem/**/*.ts",
+    "src/engines/verifierService.ts",
+    "src/utils/canonicalCoordinates.ts",
+    "src/utils/tests/canonicalCoordinates.test.ts",
+    "src/contracts/**/*.ts",
+    "examples/**/*.ts",
+    "scripts/**/*.ts"
+  ],
+  "exclude": [
+    "src/contracts/tests/**/*.ts"
+  ]
+}

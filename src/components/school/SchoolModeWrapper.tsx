@@ -35,11 +35,13 @@ interface SchoolModeWrapperProps {
     handlePointerDown: (
       modelPos: { x: number; y: number },
       screenPos: { x: number; y: number },
-      target?: { type: 'point' | 'segment' | 'line' | 'circle'; id: string }
+      target?: { type: 'point' | 'segment' | 'line' | 'circle'; id: string },
+      pixelsPerModelUnit?: number
     ) => void;
     handlePointerMove: (
       modelPos: { x: number; y: number },
-      screenPos: { x: number; y: number }
+      screenPos: { x: number; y: number },
+      pixelsPerModelUnit?: number
     ) => void;
     handlePointerUp: () => void;
   }) => React.ReactNode;
@@ -129,6 +131,17 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
     onDispatchCommand({ type: 'CLEAR_USER_CONSTRUCTIONS' });
   }, [handleCancelOperation, onDispatchCommand]);
 
+  // Convert ergonomic screen pixel thresholds into model units for current viewport zoom/R
+  const pxToModelDist = useCallback((px: number, pixelsPerModelUnit?: number): number => {
+    const safePpm =
+      pixelsPerModelUnit !== undefined &&
+      Number.isFinite(pixelsPerModelUnit) &&
+      pixelsPerModelUnit > 1e-12
+        ? pixelsPerModelUnit
+        : 1;
+    return px / safePpm;
+  }, []);
+
   // Helper to ensure a point exists in GeometryState, returning its ID
   const getOrCreatePoint = useCallback(
     (pos: { x: number; y: number }, snapDist: number = 8): { id: string; x: number; y: number } => {
@@ -170,9 +183,12 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
     (
       rawModelPos: { x: number; y: number },
       _screenPos: { x: number; y: number },
-      target?: { type: 'point' | 'segment' | 'line' | 'circle'; id: string }
+      target?: { type: 'point' | 'segment' | 'line' | 'circle'; id: string },
+      pixelsPerModelUnit?: number
     ) => {
-      const snap = snapToGeometry(rawModelPos, geometryState, 10);
+      const snapRadiusDefault = pxToModelDist(12, pixelsPerModelUnit);
+      const snapRadiusPoint = pxToModelDist(8, pixelsPerModelUnit);
+      const snap = snapToGeometry(rawModelPos, geometryState, snapRadiusDefault);
       const modelPos = { x: snap.x, y: snap.y };
 
       switch (activeTool) {
@@ -183,13 +199,13 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
 
         case 'point': {
           // Add point directly via Core command
-          getOrCreatePoint(rawModelPos, 6);
+          getOrCreatePoint(rawModelPos, snapRadiusPoint);
           break;
         }
 
         case 'segment': {
           if (toolState.status === 'IDLE') {
-            const p1 = getOrCreatePoint(rawModelPos, 10);
+            const p1 = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             setToolState((prev) => ({
               ...prev,
               status: 'POINT_1_SELECTED',
@@ -197,7 +213,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               previewPoint: modelPos,
             }));
           } else if (toolState.status === 'POINT_1_SELECTED' && toolState.firstPoint) {
-            const p2 = getOrCreatePoint(rawModelPos, 10);
+            const p2 = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             if (p2.id !== toolState.firstPoint.id) {
               onDispatchCommand({
                 type: 'ADD_SEGMENT',
@@ -219,7 +235,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
 
         case 'line': {
           if (toolState.status === 'IDLE') {
-            const p1 = getOrCreatePoint(rawModelPos, 10);
+            const p1 = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             setToolState((prev) => ({
               ...prev,
               status: 'POINT_1_SELECTED',
@@ -227,7 +243,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               previewPoint: modelPos,
             }));
           } else if (toolState.status === 'POINT_1_SELECTED' && toolState.firstPoint) {
-            const p2 = getOrCreatePoint(rawModelPos, 10);
+            const p2 = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             if (p2.id !== toolState.firstPoint.id) {
               onDispatchCommand({
                 type: 'ADD_LINE',
@@ -249,7 +265,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
 
         case 'circle': {
           if (toolState.status === 'IDLE') {
-            const center = getOrCreatePoint(rawModelPos, 10);
+            const center = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             setToolState((prev) => ({
               ...prev,
               status: 'POINT_1_SELECTED',
@@ -257,9 +273,10 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               previewPoint: modelPos,
             }));
           } else if (toolState.status === 'POINT_1_SELECTED' && toolState.firstPoint) {
-            const radPt = getOrCreatePoint(rawModelPos, 10);
+            const radPt = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             const r = calculateEuclideanDistance(toolState.firstPoint, radPt);
-            if (r > 1e-3) {
+            const minCircleR = Math.max(1e-12, geometryState.R * 1e-6);
+            if (r > minCircleR) {
               onDispatchCommand({
                 type: 'ADD_CIRCLE',
                 circle: {
@@ -315,7 +332,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
 
         case 'compass': {
           if (toolState.status === 'IDLE') {
-            const center = getOrCreatePoint(rawModelPos, 10);
+            const center = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             setToolState((prev) => ({
               ...prev,
               status: 'POINT_1_SELECTED',
@@ -323,9 +340,10 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               previewPoint: modelPos,
             }));
           } else if (toolState.status === 'POINT_1_SELECTED' && toolState.firstPoint) {
-            const radPt = getOrCreatePoint(rawModelPos, 10);
+            const radPt = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             const r = calculateEuclideanDistance(toolState.firstPoint, radPt);
-            if (r > 1e-3) {
+            const minCircleR = Math.max(1e-12, geometryState.R * 1e-6);
+            if (r > minCircleR) {
               onDispatchCommand({
                 type: 'ADD_CIRCLE',
                 circle: {
@@ -369,7 +387,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
 
           // Two-point selection mode
           if (toolState.status === 'IDLE') {
-            const pt1 = getOrCreatePoint(rawModelPos, 10);
+            const pt1 = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             setToolState((prev) => ({
               ...prev,
               status: 'POINT_1_SELECTED',
@@ -377,7 +395,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               previewPoint: modelPos,
             }));
           } else if (toolState.status === 'POINT_1_SELECTED' && toolState.firstPoint) {
-            const pt2 = getOrCreatePoint(rawModelPos, 10);
+            const pt2 = getOrCreatePoint(rawModelPos, snapRadiusDefault);
             if (toolState.firstPoint.id && pt2.id && toolState.firstPoint.id !== pt2.id) {
               const { plan } = applyPerpendicularBisector(
                 geometryState,
@@ -404,11 +422,12 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
         case 'angle_bisector': {
           // Direct Smart Target Selection:
           // Find if user clicked on or near a valid angle vertex
+          const smartHitDist = pxToModelDist(24, pixelsPerModelUnit);
           const clickedTarget = angleBisectorTargets.find((t) => {
             if (target && target.type === 'point' && target.id === t.targetId) return true;
             if (snap.snappedPointId && snap.snappedPointId === t.targetId) return true;
             const pt = geometryState.points[t.vertexPointId];
-            if (pt && Math.hypot(pt.x - rawModelPos.x, pt.y - rawModelPos.y) < 18) return true;
+            if (pt && Math.hypot(pt.x - rawModelPos.x, pt.y - rawModelPos.y) < smartHitDist) return true;
             return false;
           });
 
@@ -449,7 +468,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               targetLineId = target.id;
             } else {
               // Check if user clicked near any line or segment
-              let bestDist = 12;
+              let bestDist = pxToModelDist(14, pixelsPerModelUnit);
               for (const seg of Object.values(geometryState.segments)) {
                 const p1 = geometryState.points[seg.p1Id];
                 const p2 = geometryState.points[seg.p2Id];
@@ -521,7 +540,7 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
               targetLineId = target.id;
             } else {
               // Check if user clicked near any line or segment
-              let bestDist = 12;
+              let bestDist = pxToModelDist(14, pixelsPerModelUnit);
               for (const seg of Object.values(geometryState.segments)) {
                 const p1 = geometryState.points[seg.p1Id];
                 const p2 = geometryState.points[seg.p2Id];
@@ -606,16 +625,21 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
           break;
       }
     },
-    [activeTool, toolState, angleBisectorTargets, geometryState, getOrCreatePoint, onDispatchCommand, scale]
+    [activeTool, toolState, angleBisectorTargets, geometryState, getOrCreatePoint, onDispatchCommand, scale, pxToModelDist]
   );
 
   // Pointer Move handler (updates smart target hover and temporary preview point)
   const handlePointerMove = useCallback(
-    (rawModelPos: { x: number; y: number }, _screenPos: { x: number; y: number }) => {
+    (
+      rawModelPos: { x: number; y: number },
+      _screenPos: { x: number; y: number },
+      pixelsPerModelUnit?: number
+    ) => {
       if (activeTool === 'angle_bisector') {
+        const smartHoverDist = pxToModelDist(24, pixelsPerModelUnit);
         const hoveredTarget = angleBisectorTargets.find((t) => {
           const pt = geometryState.points[t.vertexPointId];
-          if (pt && Math.hypot(pt.x - rawModelPos.x, pt.y - rawModelPos.y) < 20) return true;
+          if (pt && Math.hypot(pt.x - rawModelPos.x, pt.y - rawModelPos.y) < smartHoverDist) return true;
           return false;
         });
 
@@ -631,14 +655,14 @@ export const SchoolModeWrapper: React.FC<SchoolModeWrapperProps> = ({
       }
 
       if (toolState.status === 'POINT_1_SELECTED' || toolState.status === 'POINT_2_SELECTED') {
-        const snap = snapToGeometry(rawModelPos, geometryState, 10);
+        const snap = snapToGeometry(rawModelPos, geometryState, pxToModelDist(12, pixelsPerModelUnit));
         setToolState((prev) => ({
           ...prev,
           previewPoint: { x: snap.x, y: snap.y },
         }));
       }
     },
-    [activeTool, angleBisectorTargets, toolState.status, geometryState]
+    [activeTool, angleBisectorTargets, toolState.status, geometryState, pxToModelDist]
   );
 
   const handlePointerUp = useCallback(() => {

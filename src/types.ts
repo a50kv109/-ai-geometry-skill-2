@@ -9,7 +9,7 @@ export interface VertexPoint {
   angleDeg: number;
 }
 
-export type TriangleClass = 'acute' | 'right' | 'obtuse';
+export type TriangleClass = 'acute' | 'right' | 'obtuse' | 'degenerate';
 
 export interface ArcInfo {
   startId: VertexId;
@@ -58,6 +58,9 @@ export interface EngineResult {
   classification: TriangleClass;
   classificationName: string;
   centerPositionDesc: string;
+  isDegenerate?: boolean;
+  anglesValid?: boolean;
+  degeneracyReason?: string;
   isRightAngleVertex?: VertexId;
   diameterSide?: string;
   ops: OpCount;
@@ -120,6 +123,9 @@ export interface GeometrySnapshot {
   readonly area: number;
   readonly perimeter: number;
   readonly classification: TriangleClass;
+  readonly isDegenerate?: boolean;
+  readonly anglesValid?: boolean;
+  readonly degeneracyReason?: string;
 }
 
 export interface GeometryDelta {
@@ -163,11 +169,3 @@ export type ActiveHighlight =
   | { type: 'center' }
   | { type: 'ratio'; kind: 'pi' | 'radian' }
   | null;
-
-export type {
-  MinorCentralAngle,
-  OrientedCentralAngle,
-  ReflexArc,
-  RadialDistance,
-} from './kernel/types';
-

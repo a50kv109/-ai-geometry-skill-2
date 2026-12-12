@@ -9,6 +9,7 @@ import {
   dispatchGeometryCommand,
   createDefaultGeometryState,
   calculateEuclideanDistance,
+  findMatchingCircleForPoint,
 } from '../constructionCore';
 import { solveTriangleConfiguration } from '../parametricAngleSolver';
 import { planPerpendicularLine } from '../perpendicularLine';
@@ -1176,8 +1177,12 @@ export function executeSemanticCommand(
       if (relType === 'POINT_ON_CIRCLE' || relType === 'POINT_ON') {
         const pt = subjId ? state.points[subjId] : null;
         if (pt) {
-          const dist = Math.hypot(pt.x, pt.y);
-          const onCirc = Math.abs(dist - state.R) < 1.0;
+          const matched = findMatchingCircleForPoint(pt, state);
+          const refCirc = matched?.circle ?? state.circles['base_circle'] ?? Object.values(state.circles)[0];
+          const refCenter = refCirc ? state.points[refCirc.centerId] : undefined;
+          const refR = refCirc?.radius ?? state.R;
+          const dist = refCenter ? Math.hypot(pt.x - refCenter.x, pt.y - refCenter.y) : Math.hypot(pt.x, pt.y);
+          const onCirc = Boolean(matched);
           return {
             success: true,
             command: 'VERIFY_RELATION',
@@ -1189,11 +1194,11 @@ export function executeSemanticCommand(
               status: onCirc ? 'VERIFIED' : 'REFUTED',
               isProven: onCirc,
               explanation: onCirc
-                ? `Точка ${pt.name || pt.id} лежит на окружности (дистанция до центра = ${dist.toFixed(2)} px ≈ R = ${state.R} px)`
-                : `Точка ${pt.name || pt.id} НЕ лежит на окружности (дистанция до центра = ${dist.toFixed(2)} px ≠ R = ${state.R} px)`,
+                ? `Точка ${pt.name || pt.id} лежит на окружности (дистанция до центра = ${dist.toFixed(4)} px ≈ R = ${refR} px)`
+                : `Точка ${pt.name || pt.id} НЕ лежит на окружности (дистанция до центра = ${dist.toFixed(4)} px ≠ R = ${refR} px)`,
               subjectId: pt.id,
-              referenceId: 'base_circle',
-              mathematicalCheck: { distance: dist, radius: state.R },
+              referenceId: matched?.circle.id ?? refCirc?.id ?? 'base_circle',
+              mathematicalCheck: { distance: dist, radius: refR },
             },
           };
         }

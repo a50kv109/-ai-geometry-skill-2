@@ -5,6 +5,11 @@
 import { VertexId } from '../types';
 import { normalizeU } from './geometryState';
 import { recomputeDependentGeometry } from './dependencyRecomputer';
+import {
+  GEOMETRY_MIN_ABSOLUTE_TOLERANCE,
+  isFinitePoint2D,
+  isPointOnCircle,
+} from './geometryIntersections';
 
 export type GeometryRole = 'primary' | 'auxiliary';
 
@@ -312,8 +317,61 @@ export function createDefaultGeometryState(
   };
 }
 
+export interface CircleMatchResult {
+  circle: GeometryCircle;
+  center: GeometryPoint;
+  deviation: number;
+  normalizedU: number;
+}
+
 /**
- * Snaps a model point to existing points or the circumcircle
+ * Finds the best geometrically matching registered circle in state.circles for point (x, y).
+ * Evaluates EVERY circle against its actual center point and radius using unified circle tolerance.
+ * Returns null if no registered circle exists or the point does not lie on any circle.
+ */
+export function findMatchingCircleForPoint(
+  pt: { x: number; y: number },
+  state: Pick<FullGeometryState, 'points' | 'circles'>
+): CircleMatchResult | null {
+  if (!isFinitePoint2D(pt)) {
+    return null;
+  }
+
+  let best: CircleMatchResult | null = null;
+  const circles = Object.values(state.circles).sort((a, b) => {
+    if (a.isBaseCircumcircle && !b.isBaseCircumcircle) return -1;
+    if (!a.isBaseCircumcircle && b.isBaseCircumcircle) return 1;
+    return a.id.localeCompare(b.id);
+  });
+
+  for (const circ of circles) {
+    const center = state.points[circ.centerId];
+    if (!center || !isFinitePoint2D(center)) continue;
+    if (!Number.isFinite(circ.radius) || circ.radius <= GEOMETRY_MIN_ABSOLUTE_TOLERANCE) continue;
+
+    if (!isPointOnCircle(pt, center, circ.radius)) continue;
+
+    const dx = pt.x - center.x;
+    const dy = pt.y - center.y;
+    const deviation = Math.abs(Math.hypot(dx, dy) - circ.radius);
+    const angle = Math.atan2(dy, dx);
+    const normalizedU = normalizeU(angle / (2 * Math.PI));
+
+    if (!best || deviation < best.deviation - GEOMETRY_MIN_ABSOLUTE_TOLERANCE) {
+      best = {
+        circle: circ,
+        center,
+        deviation,
+        normalizedU,
+      };
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Snaps a model point to existing points or any registered circle in state.circles
  */
 export function snapToGeometry(
   modelPt: { x: number; y: number },
@@ -324,14 +382,23 @@ export function snapToGeometry(
   y: number;
   snappedPointId?: string;
   snappedToCircle?: boolean;
+  snappedCircleId?: string;
   u?: number;
 } {
+  if (!isFinitePoint2D(modelPt)) {
+    return { x: 0, y: 0 };
+  }
+
+  const effectiveThreshold =
+    Number.isFinite(snapThreshold) && snapThreshold > 0 ? snapThreshold : 0;
+
   // 1. Snap to existing point
   let closestId: string | undefined;
   let minPointDist = Infinity;
   for (const [id, pt] of Object.entries(state.points)) {
+    if (!isFinitePoint2D(pt)) continue;
     const d = calculateEuclideanDistance(modelPt, pt);
-    if (d < snapThreshold && d < minPointDist) {
+    if (d < effectiveThreshold && d < minPointDist) {
       minPointDist = d;
       closestId = id;
     }
@@ -348,17 +415,50 @@ export function snapToGeometry(
     };
   }
 
-  // 2. Snap to base circumcircle C(O, R)
-  const distFromCenter = Math.hypot(modelPt.x, modelPt.y);
-  if (Math.abs(distFromCenter - state.R) < snapThreshold && distFromCenter > 1e-4) {
-    const angle = Math.atan2(modelPt.y, modelPt.x);
-    let u = angle / (2 * Math.PI);
-    if (u < 0) u += 1;
+  // 2. Snap to closest registered circle in state.circles (never fabricate fallback from (0,0)/state.R)
+  let bestCircle: GeometryCircle | null = null;
+  let bestCenter: GeometryPoint | null = null;
+  let minCircleDelta = Infinity;
+  let bestDx = 0;
+  let bestDy = 0;
+
+  const circles = Object.values(state.circles).sort((a, b) => {
+    if (a.isBaseCircumcircle && !b.isBaseCircumcircle) return -1;
+    if (!a.isBaseCircumcircle && b.isBaseCircumcircle) return 1;
+    return a.id.localeCompare(b.id);
+  });
+
+  for (const circ of circles) {
+    const center = state.points[circ.centerId];
+    if (!center || !isFinitePoint2D(center)) continue;
+    if (!Number.isFinite(circ.radius) || circ.radius <= GEOMETRY_MIN_ABSOLUTE_TOLERANCE) continue;
+
+    const dx = modelPt.x - center.x;
+    const dy = modelPt.y - center.y;
+    const distFromCenter = Math.hypot(dx, dy);
+    if (!Number.isFinite(distFromCenter) || distFromCenter <= GEOMETRY_MIN_ABSOLUTE_TOLERANCE) {
+      continue;
+    }
+
+    const delta = Math.abs(distFromCenter - circ.radius);
+    if (delta < effectiveThreshold && delta < minCircleDelta - GEOMETRY_MIN_ABSOLUTE_TOLERANCE) {
+      minCircleDelta = delta;
+      bestCircle = circ;
+      bestCenter = center;
+      bestDx = dx;
+      bestDy = dy;
+    }
+  }
+
+  if (bestCircle && bestCenter) {
+    const angle = Math.atan2(bestDy, bestDx);
+    const u = normalizeU(angle / (2 * Math.PI));
     return {
-      x: state.R * Math.cos(angle),
-      y: state.R * Math.sin(angle),
+      x: bestCenter.x + bestCircle.radius * Math.cos(angle),
+      y: bestCenter.y + bestCircle.radius * Math.sin(angle),
       snappedToCircle: true,
-      u: normalizeU(u),
+      snappedCircleId: bestCircle.id,
+      u,
     };
   }
 
@@ -379,23 +479,36 @@ export function dispatchGeometryCommand(
 ): FullGeometryState {
   switch (command.type) {
     case 'ADD_POINT': {
+      const x = command.point.x;
+      const y = command.point.y;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        return state;
+      }
+
       const nextCount = state.pointCounter + 1;
       const id = command.point.id || `P${nextCount}`;
       const name = command.point.name || `P${nextCount}`;
-      const x = command.point.x;
-      const y = command.point.y;
 
-      let onCircle = command.point.onCircle ?? false;
-      let u = command.point.u;
+      let onCircle = false;
+      let u = command.point.u !== undefined && Number.isFinite(command.point.u)
+        ? normalizeU(command.point.u)
+        : undefined;
 
-      const distFromCenter = Math.hypot(x, y);
-      if (Math.abs(distFromCenter - state.R) < 1.0) {
-        onCircle = true;
-        if (u === undefined) {
-          const angle = Math.atan2(y, x);
-          let normAngle = angle / (2 * Math.PI);
-          if (normAngle < 0) normAngle += 1;
-          u = normalizeU(normAngle);
+      // Explicit onCircle === false is preserved; otherwise verify strictly against registered circles
+      if (command.point.onCircle === false) {
+        onCircle = false;
+        u = undefined;
+      } else {
+        const matchedCircle = findMatchingCircleForPoint({ x, y }, state);
+        if (matchedCircle) {
+          onCircle = true;
+          if (u === undefined) {
+            u = matchedCircle.normalizedU;
+          }
+        } else {
+          // Reject explicit onCircle: true or implicit attribution if no registered circle matches geometrically
+          onCircle = false;
+          u = undefined;
         }
       }
 
@@ -513,7 +626,9 @@ export function dispatchGeometryCommand(
         }
       }
 
-      if (r === undefined || r <= 1e-4) return state; // Degenerate radius rejected
+      if (r === undefined || !Number.isFinite(r) || r <= GEOMETRY_MIN_ABSOLUTE_TOLERANCE) {
+        return state; // Degenerate or non-finite radius rejected
+      }
 
       // Duplicate check
       if (radiusPointId) {
@@ -556,13 +671,17 @@ export function dispatchGeometryCommand(
 
     case 'MOVE_POINT': {
       const { pointId, x, y, u } = command;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return state;
       const pt = state.points[pointId];
       if (!pt) return state;
 
       // Updating base vertices (A, B, C)
       if (pt.isBaseVertex && (pointId === 'A' || pointId === 'B' || pointId === 'C')) {
         const vId = pointId as VertexId;
-        const normU = u !== undefined ? normalizeU(u) : normalizeU(Math.atan2(y, x) / (2 * Math.PI));
+        const normU =
+          u !== undefined && Number.isFinite(u)
+            ? normalizeU(u)
+            : normalizeU(Math.atan2(y, x) / (2 * Math.PI));
         const updatedPointsU = {
           ...state.pointsU,
           [vId]: normU,
@@ -579,12 +698,18 @@ export function dispatchGeometryCommand(
         return state;
       }
 
-      // User constructed point
+      // Re-evaluate circle membership when user point moves
+      const matchedCircle = findMatchingCircleForPoint({ x, y }, state);
       const updatedPoint: GeometryPoint = {
         ...pt,
         x,
         y,
-        u,
+        onCircle: Boolean(matchedCircle),
+        u: matchedCircle
+          ? u !== undefined && Number.isFinite(u)
+            ? normalizeU(u)
+            : matchedCircle.normalizedU
+          : undefined,
       };
 
       const updatedPoints = {
@@ -820,6 +945,16 @@ export function dispatchGeometryCommand(
 
     case 'SYNC_BASE_POINTS': {
       const { pointsU, R } = command;
+      if (
+        !Number.isFinite(R) ||
+        R <= GEOMETRY_MIN_ABSOLUTE_TOLERANCE ||
+        !Number.isFinite(pointsU.A) ||
+        !Number.isFinite(pointsU.B) ||
+        !Number.isFinite(pointsU.C)
+      ) {
+        return state;
+      }
+
       const normA = normalizeU(pointsU.A);
       const normB = normalizeU(pointsU.B);
       const normC = normalizeU(pointsU.C);
@@ -880,19 +1015,21 @@ export function dispatchGeometryCommand(
         },
       };
 
-      // Also update base circle if radius changed
-      const nextCircles = {
-        ...state.circles,
-        base_circle: {
-          ...state.circles.base_circle,
-          radius: R,
-        },
-      };
+      // Also update base circle if present and radius changed
+      const nextCircles = state.circles.base_circle
+        ? {
+            ...state.circles,
+            base_circle: {
+              ...state.circles.base_circle,
+              radius: R,
+            },
+          }
+        : state.circles;
 
       const syncedState: FullGeometryState = {
         ...state,
         R,
-        pointsU: { ...pointsU },
+        pointsU: { A: normA, B: normB, C: normC },
         points: nextPoints,
         segments: nextSegments,
         circles: nextCircles,

@@ -2,6 +2,7 @@ import { VertexId, VertexPoint, ArcInfo } from '../types';
 export type { VertexId, VertexPoint, ArcInfo };
 
 export function normalizeU(u: number): number {
+  if (!Number.isFinite(u)) return 0;
   let val = u % 1;
   if (val < 0) val += 1;
   return val;
@@ -70,9 +71,10 @@ export function formatCircleFraction(fraction: number): string {
 }
 
 export function computeGeometryBase(pointsU: { A: number; B: number; C: number }, R: number) {
-  const normA = normalizeU(pointsU.A);
-  const normB = normalizeU(pointsU.B);
-  const normC = normalizeU(pointsU.C);
+  const safeR = Number.isFinite(R) && R > 0 ? R : 0;
+  const normA = normalizeU(pointsU?.A ?? 0);
+  const normB = normalizeU(pointsU?.B ?? 0);
+  const normC = normalizeU(pointsU?.C ?? 0);
 
   const vertices: VertexPoint[] = [
     {
@@ -80,24 +82,24 @@ export function computeGeometryBase(pointsU: { A: number; B: number; C: number }
       u: normA,
       angleRad: normA * 2 * Math.PI,
       angleDeg: normA * 360,
-      x: R * Math.cos(normA * 2 * Math.PI),
-      y: R * Math.sin(normA * 2 * Math.PI),
+      x: safeR * Math.cos(normA * 2 * Math.PI),
+      y: safeR * Math.sin(normA * 2 * Math.PI),
     },
     {
       id: 'B',
       u: normB,
       angleRad: normB * 2 * Math.PI,
       angleDeg: normB * 360,
-      x: R * Math.cos(normB * 2 * Math.PI),
-      y: R * Math.sin(normB * 2 * Math.PI),
+      x: safeR * Math.cos(normB * 2 * Math.PI),
+      y: safeR * Math.sin(normB * 2 * Math.PI),
     },
     {
       id: 'C',
       u: normC,
       angleRad: normC * 2 * Math.PI,
       angleDeg: normC * 360,
-      x: R * Math.cos(normC * 2 * Math.PI),
-      y: R * Math.sin(normC * 2 * Math.PI),
+      x: safeR * Math.cos(normC * 2 * Math.PI),
+      y: safeR * Math.sin(normC * 2 * Math.PI),
     },
   ];
 

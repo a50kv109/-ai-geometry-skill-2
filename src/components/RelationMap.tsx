@@ -1,11 +1,21 @@
 import React from 'react';
 import { VertexId, ActiveHighlight, EngineResult } from '../types';
+import { PlaneId } from '../engines/research/types';
+import {
+  SemanticId,
+  ViewSource,
+  createSemanticId,
+  parseSemanticId,
+} from '../engines/viewport/semanticIdentity';
 
 interface RelationMapProps {
   engineResult: EngineResult;
   activeHighlight: ActiveHighlight;
-  onHoverHighlight: (highlight: ActiveHighlight) => void;
+  onHoverHighlight: (highlight: ActiveHighlight, source?: ViewSource) => void;
   scale?: number;
+  activePlane?: PlaneId;
+  selectedSemanticId?: SemanticId | null;
+  onSelectEntity?: (semanticId: SemanticId, source: ViewSource) => void;
 }
 
 export const RelationMap: React.FC<RelationMapProps> = ({
@@ -13,7 +23,14 @@ export const RelationMap: React.FC<RelationMapProps> = ({
   activeHighlight,
   onHoverHighlight,
   scale = 1.0,
+  activePlane = 'PLANE_1',
+  selectedSemanticId = null,
+  onSelectEntity,
 }) => {
+  const parsedSelected = parseSemanticId(selectedSemanticId);
+  const selectedInPlane =
+    parsedSelected && parsedSelected.planeScope === activePlane ? parsedSelected : null;
+
   const relations: Array<{
     vertex: VertexId;
     oppositeSide: 'BC' | 'CA' | 'AB';
@@ -77,26 +94,42 @@ export const RelationMap: React.FC<RelationMapProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {relations.map((rel) => {
-          const isActive =
+          const isHovered =
             (activeHighlight?.type === 'vertex' && activeHighlight.id === rel.vertex) ||
             (activeHighlight?.type === 'side' && activeHighlight.id === rel.oppositeSide) ||
             (activeHighlight?.type === 'arc' && activeHighlight.id === rel.oppositeSide);
+
+          const isSelected = Boolean(
+            selectedInPlane &&
+              ((selectedInPlane.kind === 'vertex' && selectedInPlane.localKey === rel.vertex) ||
+                (selectedInPlane.kind === 'angle' && selectedInPlane.localKey === rel.vertex) ||
+                (selectedInPlane.kind === 'side' && selectedInPlane.localKey === rel.oppositeSide) ||
+                (selectedInPlane.kind === 'arc' && selectedInPlane.localKey === rel.oppositeSide))
+          );
+
+          const isActive = isHovered || isSelected;
+          const cardSemanticId = createSemanticId(activePlane, 'vertex', rel.vertex);
 
           return (
             <div
               key={rel.vertex}
               id={`relationCard-${rel.vertex}`}
-              onMouseEnter={() => onHoverHighlight({ type: 'vertex', id: rel.vertex })}
-              onMouseLeave={() => onHoverHighlight(null)}
+              data-semantic-id={cardSemanticId}
+              aria-selected={isSelected}
+              onClick={() => onSelectEntity?.(cardSemanticId, 'relation_map')}
+              onMouseEnter={() => onHoverHighlight({ type: 'vertex', id: rel.vertex }, 'relation_map')}
+              onMouseLeave={() => onHoverHighlight(null, 'relation_map')}
               className={`p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
-                isActive
-                  ? 'bg-indigo-50/80 border-indigo-300 shadow-sm ring-1 ring-indigo-300 scale-[1.02]'
+                isSelected
+                  ? 'bg-indigo-50 border-indigo-500 shadow-md ring-2 ring-indigo-400 scale-[1.02]'
+                  : isActive
+                  ? 'bg-indigo-50/80 border-indigo-300 shadow-sm ring-1 ring-indigo-300 scale-[1.01]'
                   : 'bg-slate-50/80 border-slate-200 hover:border-indigo-200 hover:bg-slate-50'
               }`}
             >
               <div className="flex items-center justify-between font-mono font-bold text-sm">
                 <span className="flex items-center gap-1.5 text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-xs">
-                  ∠{rel.vertex} ({Math.round(rel.angleVal)}°)
+                  ∠{rel.vertex} ({engineResult.anglesValid === false || engineResult.classification === 'degenerate' ? '—' : `${Math.round(rel.angleVal)}°`})
                 </span>
                 <span className="text-indigo-600 font-bold text-base">⟷</span>
                 <span

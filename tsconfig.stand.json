@@ -1,0 +1,55 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./*"],
+      "ai-geometry-skill/contracts": ["./src/contracts/index.ts"]
+    }
+  },
+  "include": [
+    "src/main.tsx",
+    "src/App.tsx",
+    "src/types.ts",
+    "src/components/**/*.ts",
+    "src/components/**/*.tsx",
+    "src/engines/viewport/**/*.ts",
+    "src/engines/classicalEngine.ts",
+    "src/engines/matrixEngine.ts",
+    "src/engines/geometryHistory.ts",
+    "src/engines/project/**/*.ts",
+    "src/engines/semantic/**/*.ts",
+    "src/engines/configuration/serializers/**/*.ts",
+    "src/engines/research/standSessionController.ts",
+    "src/engines/research/sessionDispatcher.ts",
+    "src/engines/research/pgsPlane2Adapter.ts",
+    "src/engines/research/dynamicExperiment.ts",
+    "src/engines/research/researchSnapshot.ts",
+    "src/engines/research/index.ts",
+    "src/i18n/**/*.ts",
+    "src/i18n/**/*.tsx",
+    "src/presentation/**/*.ts",
+    "src/presentation/**/*.tsx",
+    "src/utils/units.ts",
+    "src/contracts/**/*.ts"
+  ],
+  "exclude": [
+    "src/kernel/**",
+    "src/headless/**",
+    "src/environment/**",
+    "src/engines/giem/**",
+    "src/tools/**",
+    "src/adapters/**",
+    "src/experimental/**"
+  ]
+}

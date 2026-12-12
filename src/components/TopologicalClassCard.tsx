@@ -44,7 +44,9 @@ export const TopologicalClassCard: React.FC<TopologicalClassCardProps> = ({
 
         <div
           className={`px-3 py-1 rounded-lg text-xs font-bold border ${
-            engineResult.classification === 'right'
+            engineResult.classification === 'degenerate'
+              ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : engineResult.classification === 'right'
               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
               : engineResult.classification === 'obtuse'
               ? 'bg-amber-50 text-amber-700 border-amber-200'
@@ -132,7 +134,9 @@ export const TopologicalClassCard: React.FC<TopologicalClassCardProps> = ({
             </span>
           </span>
         </div>
-        <div className="font-medium text-[11px] text-slate-600">
+        <div className={`font-medium text-[11px] ${engineResult.classification === 'degenerate' ? 'text-rose-700 font-semibold' : 'text-slate-600'}`}>
+          {engineResult.classification === 'degenerate' &&
+            (engineResult.degeneracyReason || 'Вырожденная конфигурация: вершины совпадают или радиус некорректен')}
           {engineResult.classification === 'acute' && 'd_max < 0.5 ➔ Все углы < 90° ➔ Центр O ВНУТРИ'}
           {engineResult.classification === 'right' && 'd_max = 0.5 ➔ Противолежащий угол = 90° ➔ Центр O НА СТОРОНЕ'}
           {engineResult.classification === 'obtuse' && 'd_max > 0.5 ➔ Противолежащий угол > 90° ➔ Центр O СНАРУЖИ'}

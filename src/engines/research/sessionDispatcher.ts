@@ -1,7 +1,11 @@
 // src/engines/research/sessionDispatcher.ts
 // Session Command Dispatcher with Plane 1 / Plane 2 Isolation and Lifecycle Controls
 
-import { GeometryCommand, dispatchGeometryCommand } from '../constructionCore';
+import {
+  FullGeometryState,
+  GeometryCommand,
+  dispatchGeometryCommand,
+} from '../constructionCore';
 import {
   TriangleResearchSession,
   PlaneId,
@@ -13,6 +17,119 @@ export interface SessionDispatchResult {
   success: boolean;
   session: TriangleResearchSession;
   error?: string;
+}
+
+function syncIdentityRegistry(
+  prevRegistry: Record<string, PortableIdentityMapping>,
+  nextGeoState: FullGeometryState
+): Record<string, PortableIdentityMapping> {
+  const updatedRegistry: Record<string, PortableIdentityMapping> = { ...prevRegistry };
+
+  for (const [id, pt] of Object.entries(nextGeoState.points)) {
+    if (!updatedRegistry[id]) {
+      updatedRegistry[id] = {
+        portableId: `pt_${id}`,
+        localId: id,
+        displayLabel: pt.name || id,
+        source: 'agent_created',
+      };
+    }
+  }
+
+  for (const [id] of Object.entries(nextGeoState.segments)) {
+    if (!updatedRegistry[id]) {
+      updatedRegistry[id] = {
+        portableId: `seg_${id}`,
+        localId: id,
+        displayLabel: id,
+        source: 'agent_created',
+      };
+    }
+  }
+
+  for (const [id] of Object.entries(nextGeoState.lines)) {
+    if (!updatedRegistry[id]) {
+      updatedRegistry[id] = {
+        portableId: `line_${id}`,
+        localId: id,
+        displayLabel: id,
+        source: 'agent_created',
+      };
+    }
+  }
+
+  for (const [id] of Object.entries(nextGeoState.circles)) {
+    if (!updatedRegistry[id]) {
+      updatedRegistry[id] = {
+        portableId: `circle_${id}`,
+        localId: id,
+        displayLabel: id,
+        source: 'agent_created',
+      };
+    }
+  }
+
+  return updatedRegistry;
+}
+
+/**
+ * Returns the GeometryState belonging strictly to the currently active plane.
+ */
+export function getActiveGeometryState(session: TriangleResearchSession): FullGeometryState {
+  if (session.activePlane === 'PLANE_2' && session.plane2) {
+    return session.plane2.geometryState;
+  }
+  return session.plane1;
+}
+
+/**
+ * Replaces the GeometryState of the currently active plane without touching the other plane.
+ * Enforces Plane 2 initialization and FIXED lifecycle protection.
+ */
+export function replaceActivePlaneState(
+  session: TriangleResearchSession,
+  nextState: FullGeometryState
+): SessionDispatchResult {
+  if (session.activePlane === 'PLANE_1') {
+    return {
+      success: true,
+      session: {
+        ...session,
+        plane1: nextState,
+      },
+    };
+  }
+
+  if (!session.plane2) {
+    return {
+      success: false,
+      session,
+      error: 'PLANE_2_NOT_INITIALIZED: Plane 2 workspace has not been created or imported',
+    };
+  }
+
+  if (session.plane2Lifecycle === 'FIXED') {
+    return {
+      success: false,
+      session,
+      error: 'PLANE_FIXED_READ_ONLY: Plane 2 is locked in FIXED lifecycle mode and cannot be mutated',
+    };
+  }
+
+  const updatedRegistry = syncIdentityRegistry(session.plane2.identityRegistry, nextState);
+
+  return {
+    success: true,
+    session: {
+      ...session,
+      plane2: {
+        ...session.plane2,
+        geometryState: nextState,
+        identityRegistry: updatedRegistry,
+        isModified: true,
+      },
+    },
+  };
 }
 
 /**
@@ -55,57 +172,7 @@ export function dispatchSessionCommand(
   // Mutate Plane 2 geometry state
   const prevGeoState = session.plane2.geometryState;
   const nextGeoState = dispatchGeometryCommand(prevGeoState, command);
-
-  // Sync identity registry for newly created objects on Plane 2 (source: agent_created)
-  const updatedRegistry: Record<string, PortableIdentityMapping> = { ...session.plane2.identityRegistry };
-
-  // Points
-  for (const [id, pt] of Object.entries(nextGeoState.points)) {
-    if (!updatedRegistry[id]) {
-      updatedRegistry[id] = {
-        portableId: `pt_${id}`,
-        localId: id,
-        displayLabel: pt.name || id,
-        source: 'agent_created',
-      };
-    }
-  }
-
-  // Segments
-  for (const [id] of Object.entries(nextGeoState.segments)) {
-    if (!updatedRegistry[id]) {
-      updatedRegistry[id] = {
-        portableId: `seg_${id}`,
-        localId: id,
-        displayLabel: id,
-        source: 'agent_created',
-      };
-    }
-  }
-
-  // Lines
-  for (const [id] of Object.entries(nextGeoState.lines)) {
-    if (!updatedRegistry[id]) {
-      updatedRegistry[id] = {
-        portableId: `line_${id}`,
-        localId: id,
-        displayLabel: id,
-        source: 'agent_created',
-      };
-    }
-  }
-
-  // Circles
-  for (const [id] of Object.entries(nextGeoState.circles)) {
-    if (!updatedRegistry[id]) {
-      updatedRegistry[id] = {
-        portableId: `circle_${id}`,
-        localId: id,
-        displayLabel: id,
-        source: 'agent_created',
-      };
-    }
-  }
+  const updatedRegistry = syncIdentityRegistry(session.plane2.identityRegistry, nextGeoState);
 
   return {
     success: true,

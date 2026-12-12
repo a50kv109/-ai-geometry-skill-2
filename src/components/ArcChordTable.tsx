@@ -2,14 +2,24 @@ import React from 'react';
 import { EngineResult, ActiveHighlight, ScaleMode } from '../types';
 import { formatArcFraction } from '../engines/geometryState';
 import { formatTwoLevelLength } from '../utils/units';
+import { PlaneId } from '../engines/research/types';
+import {
+  SemanticId,
+  ViewSource,
+  createSemanticId,
+  parseSemanticId,
+} from '../engines/viewport/semanticIdentity';
 
 interface ArcChordTableProps {
   engineResult: EngineResult;
   scaleMode: ScaleMode;
   activeHighlight: ActiveHighlight;
-  onHoverHighlight: (highlight: ActiveHighlight) => void;
+  onHoverHighlight: (highlight: ActiveHighlight, source?: ViewSource) => void;
   R: number;
   scale?: number;
+  activePlane?: PlaneId;
+  selectedSemanticId?: SemanticId | null;
+  onSelectEntity?: (semanticId: SemanticId, source: ViewSource) => void;
 }
 
 export const ArcChordTable: React.FC<ArcChordTableProps> = ({
@@ -19,7 +29,13 @@ export const ArcChordTable: React.FC<ArcChordTableProps> = ({
   onHoverHighlight,
   R,
   scale = 1.0,
+  activePlane = 'PLANE_1',
+  selectedSemanticId = null,
+  onSelectEntity,
 }) => {
+  const parsedSelected = parseSemanticId(selectedSemanticId);
+  const selectedInPlane =
+    parsedSelected && parsedSelected.planeScope === activePlane ? parsedSelected : null;
   const pairs: Array<{
     pair: 'AB' | 'BC' | 'CA';
     color: string;
@@ -124,10 +140,19 @@ export const ArcChordTable: React.FC<ArcChordTableProps> = ({
           <tbody className="divide-y divide-slate-100 text-slate-700">
             {pairs.map((p) => {
               const info = formatArcFraction(p.arcFraction);
-              const isHighlighted =
+              const isHovered =
                 (activeHighlight?.type === 'side' && activeHighlight.id === p.pair) ||
                 (activeHighlight?.type === 'arc' && activeHighlight.id === p.pair) ||
                 (activeHighlight?.type === 'vertex' && activeHighlight.id === p.oppVertex);
+              const isSelected = Boolean(
+                selectedInPlane &&
+                  (((selectedInPlane.kind === 'side' || selectedInPlane.kind === 'arc') &&
+                    selectedInPlane.localKey === p.pair) ||
+                    ((selectedInPlane.kind === 'vertex' || selectedInPlane.kind === 'angle') &&
+                      selectedInPlane.localKey === p.oppVertex))
+              );
+              const isHighlighted = isHovered || isSelected;
+              const rowSemanticId = createSemanticId(activePlane, 'side', p.pair);
 
               const isDiameter = Math.abs(p.arcFraction - 0.5) < 0.008;
 
@@ -135,10 +160,17 @@ export const ArcChordTable: React.FC<ArcChordTableProps> = ({
                 <tr
                   key={p.pair}
                   id={`arcChordRow-${p.pair}`}
-                  onMouseEnter={() => onHoverHighlight({ type: 'side', id: p.pair })}
-                  onMouseLeave={() => onHoverHighlight(null)}
+                  data-semantic-id={rowSemanticId}
+                  aria-selected={isSelected}
+                  onClick={() => onSelectEntity?.(rowSemanticId, 'arc_chord_table')}
+                  onMouseEnter={() => onHoverHighlight({ type: 'side', id: p.pair }, 'arc_chord_table')}
+                  onMouseLeave={() => onHoverHighlight(null, 'arc_chord_table')}
                   className={`transition-colors cursor-pointer ${
-                    isHighlighted ? 'bg-indigo-50/70 font-medium' : 'hover:bg-slate-50/80'
+                    isSelected
+                      ? 'bg-indigo-100/80 font-semibold ring-1 ring-inset ring-indigo-300'
+                      : isHighlighted
+                      ? 'bg-indigo-50/70 font-medium'
+                      : 'hover:bg-slate-50/80'
                   }`}
                 >
                   <td className="py-2.5 px-3 whitespace-nowrap">
@@ -225,26 +257,45 @@ export const ArcChordTable: React.FC<ArcChordTableProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {oppositeRelations.map((rel) => {
-                const isHighlighted =
+                const isHovered =
                   (activeHighlight?.type === 'vertex' && activeHighlight.id === rel.vertex) ||
                   (activeHighlight?.type === 'side' && activeHighlight.id === rel.oppSide) ||
                   (activeHighlight?.type === 'arc' && activeHighlight.id === rel.oppArcKey);
+                const isSelected = Boolean(
+                  selectedInPlane &&
+                    (((selectedInPlane.kind === 'vertex' || selectedInPlane.kind === 'angle') &&
+                      selectedInPlane.localKey === rel.vertex) ||
+                      (selectedInPlane.kind === 'side' && selectedInPlane.localKey === rel.oppSide) ||
+                      (selectedInPlane.kind === 'arc' && selectedInPlane.localKey === rel.oppArcKey))
+                );
+                const isHighlighted = isHovered || isSelected;
+                const rowSemanticId = createSemanticId(activePlane, 'vertex', rel.vertex);
 
                 const arcDeg = Math.round(rel.oppArcFraction * 360);
-                const angleDeg = Math.round(rel.angleVal);
+                const anglesValid =
+                  engineResult.anglesValid !== false &&
+                  engineResult.classification !== 'degenerate';
+                const angleText = anglesValid ? `${Math.round(rel.angleVal)}°` : '—';
 
                 return (
                   <tr
                     key={rel.vertex}
                     id={`oppRelRow-${rel.vertex}`}
-                    onMouseEnter={() => onHoverHighlight({ type: 'vertex', id: rel.vertex })}
-                    onMouseLeave={() => onHoverHighlight(null)}
+                    data-semantic-id={rowSemanticId}
+                    aria-selected={isSelected}
+                    onClick={() => onSelectEntity?.(rowSemanticId, 'arc_chord_table')}
+                    onMouseEnter={() => onHoverHighlight({ type: 'vertex', id: rel.vertex }, 'arc_chord_table')}
+                    onMouseLeave={() => onHoverHighlight(null, 'arc_chord_table')}
                     className={`transition-colors cursor-pointer ${
-                      isHighlighted ? 'bg-indigo-50/70 font-medium' : 'hover:bg-slate-50/80'
+                      isSelected
+                        ? 'bg-indigo-100/80 font-semibold ring-1 ring-inset ring-indigo-300'
+                        : isHighlighted
+                        ? 'bg-indigo-50/70 font-medium'
+                        : 'hover:bg-slate-50/80'
                     }`}
                   >
                     <td className="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">
-                      ∠{rel.vertex} ({angleDeg}°)
+                      ∠{rel.vertex} ({angleText})
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap">
                       <span
@@ -258,7 +309,7 @@ export const ArcChordTable: React.FC<ArcChordTableProps> = ({
                       Дуга {rel.oppSide} ({arcDeg}°)
                     </td>
                     <td className="py-2 px-3 font-mono text-[11px] text-emerald-700 whitespace-nowrap font-semibold">
-                      {angleDeg}° = ½ · {arcDeg}°
+                      {anglesValid ? `${angleText} = ½ · ${arcDeg}°` : '— (вырожд.)'}
                     </td>
                   </tr>
                 );

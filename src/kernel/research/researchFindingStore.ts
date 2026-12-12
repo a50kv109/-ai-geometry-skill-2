@@ -2,6 +2,11 @@
 // Phase 3A — Resilient JSONL Persistent Store for Research Findings
 
 import { ResearchFinding } from './researchFinding';
+import {
+  isNodeFsAvailable,
+  readFindingsJsonl,
+  writeFindingsJsonlAtomic,
+} from './researchFindingPersistence';
 
 export class ResearchFindingStore {
   private filepath: string = 'research_findings.jsonl';
@@ -16,14 +21,7 @@ export class ResearchFindingStore {
     if (filepath) {
       this.filepath = filepath;
     }
-    // Probe filesystem availability safely
-    try {
-      if (typeof process !== 'undefined' && process.release && process.version) {
-        this.isFsAvailable = true;
-      }
-    } catch {
-      this.isFsAvailable = false;
-    }
+    this.isFsAvailable = isNodeFsAvailable();
   }
 
   public addFinding(finding: ResearchFinding): void {
@@ -58,13 +56,12 @@ export class ResearchFindingStore {
    * Leverages atomic replacement logic if filesystem is available.
    */
   public async save(): Promise<void> {
-    if (!this.isFsAvailable) {
+    if (typeof (globalThis as { window?: unknown }).window !== 'undefined' || !this.isFsAvailable) {
       // Fallback for browser client context to prevent failures
       return;
     }
 
     try {
-      const fs = await import('fs');
       const lines: string[] = [];
       for (const finding of this.findings.values()) {
         lines.push(JSON.stringify(finding));
@@ -72,9 +69,7 @@ export class ResearchFindingStore {
       const data = lines.join('\n') + '\n';
 
       // Atomic replace strategy using temporary file
-      const tempPath = `${this.filepath}.tmp`;
-      fs.writeFileSync(tempPath, data, 'utf-8');
-      fs.renameSync(tempPath, this.filepath);
+      await writeFindingsJsonlAtomic(this.filepath, data);
     } catch (err: any) {
       this.lastError = err.message || String(err);
       throw new Error(`PERSISTENCE_FAILURE: Could not write findings store: ${err.message}`);
@@ -85,17 +80,16 @@ export class ResearchFindingStore {
    * Loads findings from JSONL file with robust, corrupted-record tolerant parsing.
    */
   public async load(): Promise<void> {
-    if (!this.isFsAvailable) {
+    if (typeof (globalThis as { window?: unknown }).window !== 'undefined' || !this.isFsAvailable) {
       return;
     }
 
     try {
-      const fs = await import('fs');
-      if (!fs.existsSync(this.filepath)) {
+      const content = await readFindingsJsonl(this.filepath);
+      if (content === null) {
         return;
       }
 
-      const content = fs.readFileSync(this.filepath, 'utf-8');
       const lines = content.split('\n');
 
       for (const line of lines) {

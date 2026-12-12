@@ -18,6 +18,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "ai-geometry-skill/contracts": [
+        "./src/contracts/index.ts"
       ]
     },
     "allowImportingTsExtensions": true,

@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
+    "types": [],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noEmit": true,
+    "paths": {
+      "ai-geometry-skill/contracts": ["./src/contracts/index.ts"]
+    }
+  },
+  "include": [
+    "src/contracts/**/*.ts"
+  ],
+  "exclude": [
+    "src/contracts/tests/**/*.ts"
+  ]
+}

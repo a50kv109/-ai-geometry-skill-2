@@ -5,12 +5,25 @@
   "license": "MIT",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/headless/index.ts",
+      "default": "./src/headless/index.ts"
+    },
+    "./contracts": {
+      "types": "./src/contracts/index.ts",
+      "default": "./src/contracts/index.ts"
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "lint:contracts": "tsc -p tsconfig.contracts.json --noEmit",
+    "lint:skill": "tsc -p tsconfig.skill.json --noEmit",
+    "lint:stand": "tsc -p tsconfig.stand.json --noEmit",
     "test:kernel": "tsx src/kernel/tests/cliTestRunner.ts",
     "test:audit": "tsx src/kernel/tests/auditChains.ts",
     "test:env": "tsx src/environment/tests/runEnvironmentContractTests.ts",
@@ -44,8 +57,15 @@
     "test:canonical-integration": "tsx src/headless/tests/testCanonicalCoordinatesIntegration.ts",
     "test:spectral": "tsx src/experimental/spectral/test_fourier_v2.ts",
     "test:schematic-observation": "tsx src/adapters/schematic-reasoning/observationAdapter.test.ts",
+    "test:cp51": "tsx src/engines/tests/testCp51Regression.ts",
+    "test:viewport": "tsx src/engines/viewport/tests/viewportTransform.test.ts",
+    "test:grid": "tsx src/engines/viewport/tests/cartesianGrid.test.ts",
+    "test:layers": "tsx src/engines/viewport/tests/semanticLayers.test.ts",
+    "test:circular-grid": "tsx src/engines/viewport/tests/circularGrid.test.ts",
+    "test:identity": "tsx src/engines/viewport/tests/semanticIdentity.test.ts",
+    "test:contracts": "tsx src/contracts/tests/testPublicContracts.ts",
     "example:schematic-observation": "tsx examples/schematic-observation/index.ts",
-    "test:all": "npm run test:kernel && npm run test:env && npm run test:tool && npm run test:temporal && npm run test:school && npm run test:research && npm run test:experiment && npm run test:graph && npm run test:ev01 && npm run test:ux01 && npm run test:gcm01 && npm run test:parallel-preview && npm run test:parametric && npm run test:bisector && npm run test:s03 && npm run test:s01s02 && npm run test:angle-input && npm run test:agent-semantic && npm run test:packet1 && npm run test:packet2 && npm run test:aam && npm run test:project && npm run test:pgs && npm run test:session && npm run test:overlay && npm run test:visual && npm run test:headless && npm run test:contract-guards && npm run test:canonical && npm run test:canonical-integration && npm run test:spectral && npm run test:schematic-observation"
+    "test:all": "npm run test:kernel && npm run test:env && npm run test:tool && npm run test:temporal && npm run test:school && npm run test:research && npm run test:experiment && npm run test:graph && npm run test:ev01 && npm run test:ux01 && npm run test:gcm01 && npm run test:parallel-preview && npm run test:parametric && npm run test:bisector && npm run test:s03 && npm run test:s01s02 && npm run test:angle-input && npm run test:agent-semantic && npm run test:packet1 && npm run test:packet2 && npm run test:aam && npm run test:project && npm run test:pgs && npm run test:session && npm run test:overlay && npm run test:visual && npm run test:headless && npm run test:contract-guards && npm run test:canonical && npm run test:canonical-integration && npm run test:spectral && npm run test:schematic-observation && npm run test:cp51 && npm run test:viewport && npm run test:grid && npm run test:layers && npm run test:circular-grid && npm run test:identity && npm run test:contracts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

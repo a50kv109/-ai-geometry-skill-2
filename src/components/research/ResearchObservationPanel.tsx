@@ -9,10 +9,15 @@
 // 6. Deterministic Research Snapshot / Experiment Result viewer and copier (timestamp-free guarantee)
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ResearchFindingStore } from '../../kernel/research/researchFindingStore';
-import { ResearchAttentionPolicy } from '../../kernel/research/researchAttention';
-import { ResearchSurface } from '../../kernel/research/researchSurface';
-import { ACP_CORE_STATUS, ACPMock, ACPAdapter } from '../../kernel/geometryGraph/researchPipeline';
+import {
+  ACP_CONTRACT_STATUS,
+  type SharedResearchAttentionItem,
+  type SharedResearchFindingPort,
+} from 'ai-geometry-skill/contracts';
+import {
+  createBrowserResearchFindingPort,
+  evaluateUiAcpSignal,
+} from './researchFindingBrowserAdapter';
 import {
   Compass,
   GitFork,
@@ -58,11 +63,13 @@ import {
 interface ResearchObservationPanelProps {
   geometryState: FullGeometryState;
   scale: number;
+  findingPort?: SharedResearchFindingPort;
 }
 
 export const ResearchObservationPanel: React.FC<ResearchObservationPanelProps> = ({
   geometryState,
   scale,
+  findingPort,
 }) => {
   const [activeTab, setActiveTab] = useState<
     'relations' | 'experiment' | 'ledger' | 'graph' | 'trace' | 'epistemic' | 'snapshot' | 'attention'
@@ -70,7 +77,7 @@ export const ResearchObservationPanel: React.FC<ResearchObservationPanelProps> =
   const [copied, setCopied] = useState(false);
   const [selectedHypothesisId, setSelectedHypothesisId] = useState<string | null>(null);
 
-  const [findings, setFindings] = useState<any[]>([]);
+  const [findings, setFindings] = useState<readonly SharedResearchAttentionItem[]>([]);
 
   // Experiment State: Manual capture steps
   const [targetChordKey, setTargetChordKey] = useState<'AB' | 'BC' | 'CA'>('AB');
@@ -98,40 +105,48 @@ export const ResearchObservationPanel: React.FC<ResearchObservationPanelProps> =
     return buildResearchGraph([experimentResult], geometryState, snapshot.constructionTrace);
   }, [experimentResult, geometryState, snapshot.constructionTrace]);
 
+  const activePort = useMemo(
+    () => findingPort ?? createBrowserResearchFindingPort(),
+    [findingPort]
+  );
+
   useEffect(() => {
+    let cancelled = false;
     const loadFindings = async () => {
-      const store = new ResearchFindingStore();
-      await store.load();
-      const policy = new ResearchAttentionPolicy(store);
-      const s = new ResearchSurface(policy);
-      setFindings(s.getResearchAttention(5));
+      const items = await activePort.getTopAttention(5);
+      if (!cancelled) {
+        setFindings(items);
+      }
     };
     loadFindings();
-  }, [geometryState]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activePort, geometryState]);
 
   const acpStatus = useMemo(() => {
-    const mock = new ACPMock();
-    const adapter = new ACPAdapter(mock);
     const totalClaims = snapshot.observations.length;
-    const verifiedClaims = snapshot.observations.filter(o => o.epistemicLevel === 'VERIFIED_INVARIANT').length;
+    const verifiedClaims = snapshot.observations.filter(
+      (o) => o.epistemicLevel === 'VERIFIED_INVARIANT'
+    ).length;
     const stability = totalClaims > 0 ? verifiedClaims / totalClaims : 1.0;
     const hasViolated = stability < 1.0;
     const wear = hasViolated ? 0.9 : 0.0;
-    
-    const signal = adapter.adaptAndProcess({
+
+    const signal = evaluateUiAcpSignal({
       novelty: 0.5,
       impact: 'LOW',
       researchWear: wear,
-      stability: stability
+      stability,
     });
 
     return {
-      status: ACP_CORE_STATUS,
+      status: ACP_CONTRACT_STATUS,
       signal,
       wear,
-      stability
+      stability,
     };
-  }, [geometryState, snapshot]);
+  }, [snapshot]);
 
   const handleCaptureStep = () => {
     const newStep = captureExperimentStep(

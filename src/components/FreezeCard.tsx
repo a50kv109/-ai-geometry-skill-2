@@ -96,16 +96,26 @@ export const FreezeCard: React.FC<FreezeCardProps> = ({
 
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Вписанные углы</span>
-              <div className="font-mono text-amber-600 font-bold mt-1 leading-relaxed">
-                ∠A: {frozenSnapshot.classicalResult.angles.A.toFixed(1)}°<br />
-                ∠B: {frozenSnapshot.classicalResult.angles.B.toFixed(1)}°<br />
-                ∠C: {frozenSnapshot.classicalResult.angles.C.toFixed(1)}°
-              </div>
+              {frozenSnapshot.classicalResult.anglesValid === false ||
+              frozenSnapshot.classicalResult.classification === 'degenerate' ? (
+                <div className="font-mono text-rose-700 font-bold mt-1 leading-relaxed">
+                  ∠A: —<br />
+                  ∠B: —<br />
+                  ∠C: —
+                </div>
+              ) : (
+                <div className="font-mono text-amber-600 font-bold mt-1 leading-relaxed">
+                  ∠A: {frozenSnapshot.classicalResult.angles.A.toFixed(1)}°<br />
+                  ∠B: {frozenSnapshot.classicalResult.angles.B.toFixed(1)}°<br />
+                  ∠C: {frozenSnapshot.classicalResult.angles.C.toFixed(1)}°
+                </div>
+              )}
             </div>
 
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
               <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Центр O</span>
               <div className="font-bold text-slate-800 mt-1">
+                {frozenSnapshot.classicalResult.classification === 'degenerate' && 'DEGENERATE (вырожден)'}
                 {frozenSnapshot.classicalResult.classification === 'acute' && 'INSIDE (внутри)'}
                 {frozenSnapshot.classicalResult.classification === 'right' && 'ON SIDE (на стороне)'}
                 {frozenSnapshot.classicalResult.classification === 'obtuse' && 'OUTSIDE (снаружи)'}

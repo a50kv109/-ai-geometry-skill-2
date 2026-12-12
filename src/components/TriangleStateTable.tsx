@@ -3,6 +3,13 @@ import { EngineResult, VertexPoint, ActiveHighlight, GeometryTransition } from '
 import { formatCircleFraction, VertexId } from '../engines/geometryState';
 import { formatTwoLevelLength, formatTwoLevelArea } from '../utils/units';
 import { Activity, RotateCcw, Edit3, Check, X, Sparkles, Sliders, Info, AlertTriangle } from 'lucide-react';
+import { PlaneId } from '../engines/research/types';
+import {
+  SemanticId,
+  ViewSource,
+  createSemanticId,
+  parseSemanticId,
+} from '../engines/viewport/semanticIdentity';
 
 interface TriangleStateTableProps {
   vertices: VertexPoint[];
@@ -11,7 +18,7 @@ interface TriangleStateTableProps {
   R: number;
   scale?: number;
   activeHighlight: ActiveHighlight;
-  onHoverHighlight: (highlight: ActiveHighlight) => void;
+  onHoverHighlight: (highlight: ActiveHighlight, source?: ViewSource) => void;
   transition?: GeometryTransition | null;
   onResetBaseline?: () => void;
   onApplyTriangleAngles?: (angles: { A?: number | null; B?: number | null; C?: number | null }) => {
@@ -21,6 +28,9 @@ interface TriangleStateTableProps {
     resolvedAngles?: { A: number; B: number; C: number };
   };
   onApplySingleTargetAngle?: (vertexId: VertexId, targetAngleDeg: number) => { success: boolean; error?: string };
+  activePlane?: PlaneId;
+  selectedSemanticId?: SemanticId | null;
+  onSelectEntity?: (semanticId: SemanticId, source: ViewSource) => void;
 }
 
 // Dialog for configuring triangle angles (2 angles -> auto 3rd, or 3 angles -> sum 180)
@@ -486,14 +496,17 @@ export const TriangleAngleConfigDialog: React.FC<TriangleAngleConfigDialogProps>
 interface EditableAngleCellProps {
   vertexId: VertexId;
   currentAngleDeg: number;
+  anglesValid?: boolean;
   onOpenDialog: (vertexId: VertexId) => void;
 }
 
 const EditableAngleCell: React.FC<EditableAngleCellProps> = ({
   vertexId,
   currentAngleDeg,
+  anglesValid = true,
   onOpenDialog,
 }) => {
+  const isValid = anglesValid && Number.isFinite(currentAngleDeg);
   return (
     <div
       id={`angleCell-${vertexId}`}
@@ -504,8 +517,8 @@ const EditableAngleCell: React.FC<EditableAngleCellProps> = ({
       title={`Кликните, чтобы задать углы треугольника числом (начиная с ∠${vertexId})`}
       className="group inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md hover:bg-indigo-100/80 hover:text-indigo-950 border border-transparent hover:border-indigo-300 transition-all cursor-pointer select-none"
     >
-      <span className="font-bold text-indigo-700 group-hover:text-indigo-950 transition-colors">
-        {currentAngleDeg.toFixed(1)}°
+      <span className={`font-bold transition-colors ${isValid ? 'text-indigo-700 group-hover:text-indigo-950' : 'text-rose-700'}`}>
+        {isValid ? `${currentAngleDeg.toFixed(1)}°` : '— (вырожд.)'}
       </span>
       <Edit3 className="w-3 h-3 text-slate-400 opacity-40 group-hover:opacity-100 group-hover:text-indigo-600 transition-opacity" />
     </div>
@@ -524,7 +537,13 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
   onResetBaseline,
   onApplyTriangleAngles,
   onApplySingleTargetAngle,
+  activePlane = 'PLANE_1',
+  selectedSemanticId = null,
+  onSelectEntity,
 }) => {
+  const parsedSelected = parseSemanticId(selectedSemanticId);
+  const selectedInPlane =
+    parsedSelected && parsedSelected.planeScope === activePlane ? parsedSelected : null;
   const [isConfigDialogOpen, setIsConfigDialogOpen] = useState(false);
   const [dialogInitialVertex, setDialogInitialVertex] = useState<VertexId>('A');
 
@@ -566,6 +585,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
     matrixVal: React.ReactNode;
     relationVal: string;
     highlightKey?: ActiveHighlight;
+    semanticId?: SemanticId;
   }> = [
     {
       id: 'vertex-A',
@@ -581,6 +601,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       matrixVal: <span>u = {vA.u.toFixed(2)} ({(vA.u * 100).toFixed(0)}% цикла)</span>,
       relationVal: 'A ⟷ противоположная дуга BC',
       highlightKey: { type: 'vertex', id: 'A' },
+      semanticId: createSemanticId(activePlane, 'vertex', 'A'),
     },
     {
       id: 'vertex-B',
@@ -596,6 +617,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       matrixVal: <span>u = {vB.u.toFixed(2)} ({(vB.u * 100).toFixed(0)}% цикла)</span>,
       relationVal: 'B ⟷ противоположная дуга CA',
       highlightKey: { type: 'vertex', id: 'B' },
+      semanticId: createSemanticId(activePlane, 'vertex', 'B'),
     },
     {
       id: 'vertex-C',
@@ -611,6 +633,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       matrixVal: <span>u = {vC.u.toFixed(2)} ({(vC.u * 100).toFixed(0)}% цикла)</span>,
       relationVal: 'C ⟷ противоположная дуга AB',
       highlightKey: { type: 'vertex', id: 'C' },
+      semanticId: createSemanticId(activePlane, 'vertex', 'C'),
     },
     {
       id: 'arc-AB',
@@ -620,6 +643,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       matrixVal: <span>{formatCircleFraction(matrixResult.arcs.AB)}</span>,
       relationVal: 'Хорда AB, напротив ∠C',
       highlightKey: { type: 'arc', id: 'AB' },
+      semanticId: createSemanticId(activePlane, 'arc', 'AB'),
     },
     {
       id: 'arc-BC',
@@ -629,6 +653,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       matrixVal: <span>{formatCircleFraction(matrixResult.arcs.BC)}</span>,
       relationVal: 'Хорда BC, напротив ∠A',
       highlightKey: { type: 'arc', id: 'BC' },
+      semanticId: createSemanticId(activePlane, 'arc', 'BC'),
     },
     {
       id: 'arc-CA',
@@ -638,6 +663,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       matrixVal: <span>{formatCircleFraction(matrixResult.arcs.CA)}</span>,
       relationVal: 'Хорда CA, напротив ∠B',
       highlightKey: { type: 'arc', id: 'CA' },
+      semanticId: createSemanticId(activePlane, 'arc', 'CA'),
     },
     {
       id: 'side-AB',
@@ -661,6 +687,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       ),
       relationVal: 'C ⟷ AB (хорда дуги AB)',
       highlightKey: { type: 'side', id: 'AB' },
+      semanticId: createSemanticId(activePlane, 'side', 'AB'),
     },
     {
       id: 'side-BC',
@@ -684,6 +711,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       ),
       relationVal: 'A ⟷ BC (хорда дуги BC)',
       highlightKey: { type: 'side', id: 'BC' },
+      semanticId: createSemanticId(activePlane, 'side', 'BC'),
     },
     {
       id: 'side-CA',
@@ -707,6 +735,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       ),
       relationVal: 'B ⟷ CA (хорда дуги CA)',
       highlightKey: { type: 'side', id: 'CA' },
+      semanticId: createSemanticId(activePlane, 'side', 'CA'),
     },
     {
       id: 'angle-A',
@@ -716,12 +745,19 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
         <EditableAngleCell
           vertexId="A"
           currentAngleDeg={classicalResult.angles.A}
+          anglesValid={classicalResult.anglesValid !== false && classicalResult.classification !== 'degenerate'}
           onOpenDialog={handleOpenDialog}
         />
       ),
-      matrixVal: <span>½ дуги BC ({(matrixResult.arcs.BC * 180).toFixed(1)}°)</span>,
+      matrixVal:
+        matrixResult.anglesValid === false || matrixResult.classification === 'degenerate' ? (
+          <span className="text-rose-700 font-semibold">— (не определён)</span>
+        ) : (
+          <span>½ дуги BC ({(matrixResult.arcs.BC * 180).toFixed(1)}°)</span>
+        ),
       relationVal: 'A ⟷ дуга BC',
       highlightKey: { type: 'vertex', id: 'A' },
+      semanticId: createSemanticId(activePlane, 'angle', 'A'),
     },
     {
       id: 'angle-B',
@@ -731,12 +767,19 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
         <EditableAngleCell
           vertexId="B"
           currentAngleDeg={classicalResult.angles.B}
+          anglesValid={classicalResult.anglesValid !== false && classicalResult.classification !== 'degenerate'}
           onOpenDialog={handleOpenDialog}
         />
       ),
-      matrixVal: <span>½ дуги CA ({(matrixResult.arcs.CA * 180).toFixed(1)}°)</span>,
+      matrixVal:
+        matrixResult.anglesValid === false || matrixResult.classification === 'degenerate' ? (
+          <span className="text-rose-700 font-semibold">— (не определён)</span>
+        ) : (
+          <span>½ дуги CA ({(matrixResult.arcs.CA * 180).toFixed(1)}°)</span>
+        ),
       relationVal: 'B ⟷ дуга CA',
       highlightKey: { type: 'vertex', id: 'B' },
+      semanticId: createSemanticId(activePlane, 'angle', 'B'),
     },
     {
       id: 'angle-C',
@@ -746,12 +789,19 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
         <EditableAngleCell
           vertexId="C"
           currentAngleDeg={classicalResult.angles.C}
+          anglesValid={classicalResult.anglesValid !== false && classicalResult.classification !== 'degenerate'}
           onOpenDialog={handleOpenDialog}
         />
       ),
-      matrixVal: <span>½ дуги AB ({(matrixResult.arcs.AB * 180).toFixed(1)}°)</span>,
+      matrixVal:
+        matrixResult.anglesValid === false || matrixResult.classification === 'degenerate' ? (
+          <span className="text-rose-700 font-semibold">— (не определён)</span>
+        ) : (
+          <span>½ дуги AB ({(matrixResult.arcs.AB * 180).toFixed(1)}°)</span>
+        ),
       relationVal: 'C ⟷ дуга AB',
       highlightKey: { type: 'vertex', id: 'C' },
+      semanticId: createSemanticId(activePlane, 'angle', 'C'),
     },
     {
       id: 'radius-R',
@@ -771,14 +821,17 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       ),
       relationVal: 'OA = OB = OC = R (общий центр)',
       highlightKey: { type: 'center' },
+      semanticId: createSemanticId(activePlane, 'circle', 'base_circle'),
     },
     {
       id: 'center-O',
       category: 'Метрика',
       element: 'Центр O',
       classicalVal: (
-        <span>
-          {classicalResult.classification === 'acute'
+        <span className={classicalResult.classification === 'degenerate' ? 'text-rose-700 font-semibold' : ''}>
+          {classicalResult.classification === 'degenerate'
+            ? 'ВЫРОЖДЕН (вершины совпадают)'
+            : classicalResult.classification === 'acute'
             ? 'INSIDE (внутри)'
             : classicalResult.classification === 'right'
             ? 'ON SIDE (на стороне)'
@@ -786,8 +839,10 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
         </span>
       ),
       matrixVal: (
-        <span>
-          {matrixResult.classification === 'acute'
+        <span className={matrixResult.classification === 'degenerate' ? 'text-rose-700 font-semibold' : ''}>
+          {matrixResult.classification === 'degenerate'
+            ? 'вырожден (не определён)'
+            : matrixResult.classification === 'acute'
             ? 'd_max < 0.5 (внутри)'
             : matrixResult.classification === 'right'
             ? 'd_max = 0.5 (диаметр)'
@@ -796,6 +851,7 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
       ),
       relationVal: 'Положение центра относительно хорд',
       highlightKey: { type: 'center' },
+      semanticId: createSemanticId(activePlane, 'center', 'O'),
     },
     {
       id: 'perimeter',
@@ -978,20 +1034,49 @@ export const TriangleStateTable: React.FC<TriangleStateTableProps> = ({
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-700">
             {rows.map((row) => {
-              const isHighlighted =
+              const isHovered =
                 row.highlightKey &&
                 activeHighlight &&
                 row.highlightKey.type === activeHighlight.type &&
                 (row.highlightKey as any).id === (activeHighlight as any).id;
 
+              const isSelectedExact = Boolean(row.semanticId && selectedSemanticId === row.semanticId);
+              const isSelectedRelated = Boolean(
+                selectedInPlane &&
+                  row.highlightKey &&
+                  ((selectedInPlane.kind === 'vertex' &&
+                    row.highlightKey.type === 'vertex' &&
+                    selectedInPlane.localKey === row.highlightKey.id) ||
+                    (selectedInPlane.kind === 'angle' &&
+                      row.highlightKey.type === 'vertex' &&
+                      selectedInPlane.localKey === row.highlightKey.id) ||
+                    (selectedInPlane.kind === 'side' &&
+                      row.highlightKey.type === 'side' &&
+                      selectedInPlane.localKey === row.highlightKey.id) ||
+                    (selectedInPlane.kind === 'arc' &&
+                      row.highlightKey.type === 'arc' &&
+                      selectedInPlane.localKey === row.highlightKey.id) ||
+                    (selectedInPlane.kind === 'center' &&
+                      row.highlightKey.type === 'center' &&
+                      row.id === 'center-O'))
+              );
+              const isHighlighted = isHovered || isSelectedExact || isSelectedRelated;
+
               return (
                 <tr
                   key={row.id}
                   id={`stateTableRow-${row.id}`}
-                  onMouseEnter={() => row.highlightKey && onHoverHighlight(row.highlightKey)}
-                  onMouseLeave={() => onHoverHighlight(null)}
-                  className={`transition-colors cursor-pointer ${
-                    isHighlighted
+                  data-semantic-id={row.semanticId}
+                  aria-selected={isSelectedExact}
+                  onClick={() => row.semanticId && onSelectEntity?.(row.semanticId, 'triangle_table')}
+                  onMouseEnter={() => row.highlightKey && onHoverHighlight(row.highlightKey, 'triangle_table')}
+                  onMouseLeave={() => onHoverHighlight(null, 'triangle_table')}
+                  className={`transition-colors ${
+                    row.semanticId ? 'cursor-pointer' : ''
+                  } ${
+                    isSelectedExact
+                      ? 'bg-indigo-100/80 text-indigo-950 font-semibold ring-1 ring-inset ring-indigo-300'
+                      : isHighlighted
                       ? 'bg-indigo-50/70 text-indigo-950 font-medium'
                       : 'hover:bg-slate-50/80'
                   }`}

@@ -41,6 +41,7 @@ import {
   PencilRuler,
   Microscope,
   Undo2,
+  AlertCircle,
 } from 'lucide-react';
 import { SchoolTool } from './components/school/schoolTypes';
 import { SchoolModeWrapper } from './components/school/SchoolModeWrapper';
@@ -53,15 +54,28 @@ import { PlaneOverlaySlider } from './components/research/PlaneOverlaySlider';
 import {
   TriangleResearchSession,
   PlaneId,
-  clonePlane1ToPlane2,
-  importPgsToPlane2,
   exportPlane2ToPgs,
-  dispatchSessionCommand,
-  setActivePlane,
-  setPlane2Lifecycle,
-  resetPlane2,
-  setOverlayEnabled,
-  setOverlayMix,
+  StandSessionState,
+  createInitialStandSessionState,
+  dismissStandNotice,
+  selectStandActivePlane,
+  cloneStandPlane1ToPlane2,
+  importStandPgsToPlane2,
+  toggleStandPlane2Lifecycle,
+  resetStandPlane2,
+  toggleStandOverlay,
+  changeStandOverlayMix,
+  dispatchStandCommand,
+  syncStandPointsU,
+  commitStandDrag,
+  applyStandExternalState,
+  applyStandPreset,
+  undoStandActivePlane,
+  loadProjectIntoStand,
+  canUndoStandActivePlane,
+  getStandActiveGeometryState,
+  getStandActiveBaseline,
+  resetStandActiveBaseline,
 } from './engines/research';
 import { AAMGatewayPanel } from './components/aam/AAMGatewayPanel';
 import { Table } from 'lucide-react';
@@ -69,77 +83,68 @@ import { I18nProvider, useI18n } from './i18n';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { ProjectMenu } from './components/project/ProjectMenu';
 import { GeometryProjectSettings } from './engines/project';
+import { ViewportState, DEFAULT_VIEWPORT_STATE } from './engines/viewport/viewportTransform';
+import { CartesianGridState, DEFAULT_CARTESIAN_GRID_STATE } from './engines/viewport/cartesianGrid';
+import {
+  SemanticLayerVisibilityState,
+  DEFAULT_SEMANTIC_LAYER_STATE,
+  SemanticLayerGroupKey,
+  toggleSemanticLayer,
+} from './engines/viewport/semanticLayers';
+import { CircularGridState, DEFAULT_CIRCULAR_GRID_STATE } from './engines/viewport/circularGrid';
+import {
+  SemanticInteractionState,
+  SemanticId,
+  ViewSource,
+  DEFAULT_SEMANTIC_INTERACTION_STATE,
+  setHoverEntity,
+  selectSemanticEntity,
+  clearSelectionAndFocus,
+  getEffectiveInspectionId,
+  resolveSemanticIdFromHighlight,
+  resolveSemanticIdFromGeometryId,
+  toActiveHighlight,
+  toGeometryEntityId,
+  projectSemanticEntity,
+} from './engines/viewport/semanticIdentity';
+import { EntityInspectorCard } from './components/EntityInspectorCard';
 
 function StandAppContent() {
   const { t } = useI18n();
-  // Primary Stand Mode: 'research' (Лаборатория / Исследование) | 'school' (Школьный режим / Чертёжные инструменты)
   const [standMode, setStandMode] = useState<'research' | 'school'>('research');
-
-  // Active Tool in School Mode
   const [activeSchoolTool, setActiveSchoolTool] = useState<SchoolTool>('select');
+  const DEFAULT_R = 100;
+  const [scale, setScale] = useState<number>(1.0);
 
-  // Geometric State (positions on normalized circle [0, 1))
-  const [pointsU, setPointsU] = useState<{ A: number; B: number; C: number }>({
-    A: 0.12,
-    B: 0.45,
-    C: 0.78,
-  });
-
-  const R = 100; // Standard radius
-
-  // Single Source of Geometric Truth for School Constructions & Invariants
-  const [geometryState, setGeometryState] = useState<FullGeometryState>(() =>
-    createDefaultGeometryState(
-      {
-        A: 0.12,
-        B: 0.45,
-        C: 0.78,
-      },
-      R
-    )
+  const [standState, setStandState] = useState<StandSessionState>(() =>
+    createInitialStandSessionState({ A: 0.12, B: 0.45, C: 0.78 }, DEFAULT_R, scale)
   );
 
-  // Triangle Research Session (Plane 1 Authoritative + Plane 2 Workspace)
-  const [researchSession, setResearchSession] = useState<TriangleResearchSession>(() => ({
-    plane1: createDefaultGeometryState({ A: 0.12, B: 0.45, C: 0.78 }, R),
-    plane2: null,
-    activePlane: 'PLANE_1',
-    plane2Lifecycle: 'BUILDING',
-    overlay: { enabled: false, mix: 0.5 },
-  }));
-
-  // Keep plane1 in sync with geometryState when on Plane 1
-  const updateGeometryState = useCallback((nextState: FullGeometryState) => {
-    setGeometryState(nextState);
-    setResearchSession((prev) => ({
-      ...prev,
-      plane1: nextState,
-    }));
-  }, []);
-
-  const activeGeometryState =
-    researchSession.activePlane === 'PLANE_2' && researchSession.plane2
-      ? researchSession.plane2.geometryState
-      : researchSession.plane1;
+  const researchSession = standState.researchSession;
+  const geometryState = getStandActiveGeometryState(standState);
+  const activeGeometryState = geometryState;
+  const R =
+    Number.isFinite(geometryState.R) && geometryState.R > 1e-12
+      ? geometryState.R
+      : DEFAULT_R;
+  const pointsU = geometryState.pointsU;
+  const canUndoAction = canUndoStandActivePlane(standState);
+  const baselineSnapshot = getStandActiveBaseline(standState);
+  const activePlane = researchSession.activePlane;
 
   const handleSelectActivePlane = useCallback((planeId: PlaneId) => {
-    setResearchSession((prev) => setActivePlane(prev, planeId));
+    setActiveHighlight(null);
+    setInteractionState((curr) => setHoverEntity(curr, null, null));
+    setStandState((curr) => selectStandActivePlane(curr, planeId));
   }, []);
 
   const handleClonePlane1ToPlane2 = useCallback(() => {
-    setResearchSession((prev) => clonePlane1ToPlane2(prev));
-  }, []);
+    setStandState((curr) => cloneStandPlane1ToPlane2(curr, scale));
+  }, [scale]);
 
   const handleImportPgsToPlane2 = useCallback((jsonStr: string) => {
-    setResearchSession((prev) => {
-      const res = importPgsToPlane2(prev, jsonStr);
-      if (!res.success) {
-        alert(res.error || 'Ошибка импорта PGS Passport на Plane 2');
-        return prev;
-      }
-      return res.session;
-    });
-  }, []);
+    setStandState((curr) => importStandPgsToPlane2(curr, jsonStr, scale));
+  }, [scale]);
 
   const handleExportPlane2Pgs = useCallback(() => {
     if (!researchSession.plane2) return;
@@ -155,38 +160,20 @@ function StandAppContent() {
   }, [researchSession.plane2]);
 
   const handleTogglePlane2Lifecycle = useCallback(() => {
-    setResearchSession((prev) =>
-      setPlane2Lifecycle(prev, prev.plane2Lifecycle === 'BUILDING' ? 'FIXED' : 'BUILDING')
-    );
+    setStandState((curr) => toggleStandPlane2Lifecycle(curr));
   }, []);
 
   const handleResetPlane2 = useCallback(() => {
-    setResearchSession((prev) => resetPlane2(prev));
+    setStandState((curr) => resetStandPlane2(curr));
   }, []);
 
   const handleToggleOverlay = useCallback(() => {
-    setResearchSession((prev) =>
-      setOverlayEnabled(prev, !prev.overlay.enabled)
-    );
+    setStandState((curr) => toggleStandOverlay(curr));
   }, []);
 
   const handleChangeOverlayMix = useCallback((mix: number) => {
-    setResearchSession((prev) => setOverlayMix(prev, mix));
+    setStandState((curr) => changeStandOverlayMix(curr, mix));
   }, []);
-
-  // Centralized Geometry Undo History Stack
-  const [history, setHistory] = useState<GeometryHistory>(() =>
-    createInitialHistory(
-      createDefaultGeometryState(
-        {
-          A: 0.12,
-          B: 0.45,
-          C: 0.78,
-        },
-        R
-      )
-    )
-  );
 
   // Workspace Splitter State (35% to 75%, default 50%)
   const [splitPercent, setSplitPercent] = useState<number>(50);
@@ -206,45 +193,55 @@ function StandAppContent() {
   // Rotation around center O (in degrees [0, 360))
   const [rotationDeg, setRotationDeg] = useState<number>(0);
 
+  // Pure Viewport, Cartesian Grid & Semantic Layers State (STG-1 / STG-2 / STG-3: isolated from GeometryState)
+  const [viewport, setViewport] = useState<ViewportState>(DEFAULT_VIEWPORT_STATE);
+  const [gridState, setGridState] = useState<CartesianGridState>(DEFAULT_CARTESIAN_GRID_STATE);
+  const [layerState, setLayerState] = useState<SemanticLayerVisibilityState>(DEFAULT_SEMANTIC_LAYER_STATE);
+  const [circularGridState, setCircularGridState] = useState<CircularGridState>(DEFAULT_CIRCULAR_GRID_STATE);
+
   // Pre-drag snapshot to record history only on completed drag
-  const preDragSnapshotRef = useRef<{
-    geometryState: FullGeometryState;
-    pointsU: { A: number; B: number; C: number };
-    rotationDeg: number;
-  } | null>(null);
+  const preDragGeoStateRef = useRef<FullGeometryState | null>(null);
 
   const handleDragStart = useCallback(() => {
-    preDragSnapshotRef.current = {
-      geometryState,
-      pointsU,
-      rotationDeg,
-    };
-  }, [geometryState, pointsU, rotationDeg]);
+    preDragGeoStateRef.current = getStandActiveGeometryState(standState);
+  }, [standState]);
 
   const handleDragCommit = useCallback(() => {
-    if (preDragSnapshotRef.current) {
-      const prev = preDragSnapshotRef.current;
-      if (
-        prev.pointsU.A !== pointsU.A ||
-        prev.pointsU.B !== pointsU.B ||
-        prev.pointsU.C !== pointsU.C ||
-        prev.rotationDeg !== rotationDeg ||
-        prev.geometryState !== geometryState
-      ) {
-        setHistory((curr) => pushHistoryState(curr, prev.geometryState));
-      }
-      preDragSnapshotRef.current = null;
+    if (preDragGeoStateRef.current) {
+      const prev = preDragGeoStateRef.current;
+      setStandState((curr) => commitStandDrag(curr, prev, false));
+      preDragGeoStateRef.current = null;
     }
-  }, [pointsU, rotationDeg, geometryState]);
+  }, []);
 
   // Protractor and Arcs Scale Mode: 'degrees' | 'radians' | 'fractions'
   const [scaleMode, setScaleMode] = useState<ScaleMode>('degrees');
 
-  // Educational scale factor (default: 1 px = 1 mm)
-  const [scale, setScale] = useState<number>(1.0);
 
-  // Selected Geometric Entity in School Context Reference
-  const [selectedSchoolEntityId, setSelectedSchoolEntityId] = useState<string | null>(null);
+  // STG-5: Unified Semantic Interaction State (Hover / Selection / Focus)
+  const [interactionState, setInteractionState] = useState<SemanticInteractionState>(
+    DEFAULT_SEMANTIC_INTERACTION_STATE
+  );
+
+  // Derived School Context Reference Entity ID (synced with SemanticId selection)
+  const selectedSchoolEntityId = useMemo(
+    () => toGeometryEntityId(interactionState.selection.selectedId, activePlane),
+    [interactionState.selection.selectedId, activePlane]
+  );
+
+  const handleSelectSchoolEntityId = useCallback(
+    (entityId: string | null) => {
+      if (!entityId) {
+        setInteractionState((curr) => selectSemanticEntity(curr, null, 'school_inventory'));
+        return;
+      }
+      const semId = resolveSemanticIdFromGeometryId(entityId, activeGeometryState, activePlane);
+      setInteractionState((curr) =>
+        selectSemanticEntity(curr, semId, 'school_inventory', { toggle: false })
+      );
+    },
+    [activeGeometryState, activePlane]
+  );
 
   // Right Panel Active Tab: 'school' | 'stats' | 'config' | 'aam' | 'learning'
   const [rightPanelTab, setRightPanelTab] = useState<'school' | 'stats' | 'config' | 'aam' | 'learning'>('stats');
@@ -256,43 +253,105 @@ function StandAppContent() {
   const [activeHighlight, setActiveHighlight] = useState<ActiveHighlight>(null);
   const [mode, setMode] = useState<'explore' | 'learn'>('explore');
 
+  const handleHoverHighlight = useCallback(
+    (hl: ActiveHighlight, source: ViewSource = 'canvas') => {
+      setActiveHighlight(hl);
+      setInteractionState((curr) =>
+        setHoverEntity(curr, resolveSemanticIdFromHighlight(hl, activePlane), source)
+      );
+    },
+    [activePlane]
+  );
+
+  const handleHoverSemanticId = useCallback(
+    (semanticId: SemanticId | null, source: ViewSource) => {
+      setInteractionState((curr) => setHoverEntity(curr, semanticId, source));
+      setActiveHighlight(semanticId ? toActiveHighlight(semanticId, activePlane) : null);
+    },
+    [activePlane]
+  );
+
+  const handleSelectSemanticId = useCallback(
+    (semanticId: SemanticId | null, source: ViewSource) => {
+      setInteractionState((curr) =>
+        selectSemanticEntity(curr, semanticId, source, {
+          toggle: source !== 'canvas',
+        })
+      );
+    },
+    []
+  );
+
+  const handleClearSemanticSelection = useCallback(() => {
+    setInteractionState((curr) => clearSelectionAndFocus(curr));
+  }, []);
+
+  const handleEnableSemanticLayer = useCallback((group: SemanticLayerGroupKey) => {
+    setLayerState((curr) => {
+      const keyMap: Record<SemanticLayerGroupKey, keyof SemanticLayerVisibilityState> = {
+        BASIC_GEOMETRY: 'basicGeometry',
+        CONSTRUCTION_GEOMETRY: 'constructionGeometry',
+        COORDINATE_SYSTEM: 'coordinateSystem',
+        ANGULAR_ANALYTICS: 'angularAnalytics',
+        ANNOTATIONS: 'annotations',
+      };
+      if (curr[keyMap[group]]) return curr;
+      return toggleSemanticLayer(curr, group);
+    });
+  }, []);
+
+  const syncedActiveHighlight = useMemo(() => {
+    if (interactionState.hover.hoveredId) {
+      return toActiveHighlight(interactionState.hover.hoveredId, activePlane);
+    }
+    return activeHighlight;
+  }, [interactionState.hover.hoveredId, activePlane, activeHighlight]);
+
+  const inspectedSemanticId = useMemo(
+    () => getEffectiveInspectionId(interactionState),
+    [interactionState]
+  );
+
+  const inspectedProjection = useMemo(
+    () =>
+      projectSemanticEntity(
+        inspectedSemanticId,
+        researchSession.plane1,
+        researchSession.plane2,
+        activePlane,
+        scale,
+        layerState,
+        {
+          scaleMode,
+          overlayEnabled: researchSession.overlay.enabled,
+        }
+      ),
+    [
+      inspectedSemanticId,
+      researchSession.plane1,
+      researchSession.plane2,
+      activePlane,
+      scale,
+      layerState,
+      scaleMode,
+      researchSession.overlay.enabled,
+    ]
+  );
+
   // Pure Geometry Core Command Dispatcher
   const handleDispatchCommand = useCallback(
     (cmd: GeometryCommand) => {
-      // For non-drag commands, record previous state into history before modifying
-      if (cmd.type !== 'MOVE_POINT') {
-        setHistory((curr) => pushHistoryState(curr, geometryState));
-      }
-
-      setGeometryState((prev) => {
-        const next = dispatchGeometryCommand(prev, cmd);
-        if (
-          next.pointsU.A !== pointsU.A ||
-          next.pointsU.B !== pointsU.B ||
-          next.pointsU.C !== pointsU.C
-        ) {
-          setPointsU(next.pointsU);
-          setBaselineSnapshot(createGeometrySnapshot({ pointsU: next.pointsU, R, scale }));
-        }
-        return next;
-      });
+      setStandState((curr) => dispatchStandCommand(curr, cmd, scale));
     },
-    [geometryState, pointsU, R, scale]
+    [scale]
   );
 
   // Update base points from Canvas dragging or Presets
   const handleChangePointsU = useCallback(
     (newPts: { A: number; B: number; C: number }) => {
-      setPointsU(newPts);
-      setGeometryState((prev) =>
-        dispatchGeometryCommand(prev, {
-          type: 'SYNC_BASE_POINTS',
-          pointsU: newPts,
-          R,
-        })
-      );
+      setStandState((curr) => syncStandPointsU(curr, newPts, scale));
     },
-    [R]
+    [scale]
   );
 
   // Target Angle input handler (Minimal Geometric Disturbance solver for single angle)
@@ -302,20 +361,12 @@ function StandAppContent() {
       if (!solution.success || !solution.nextPointsU) {
         return { success: false, error: solution.error };
       }
-      // Record previous state for single-step atomic undo
-      setHistory((curr) => pushHistoryState(curr, geometryState));
-      setPointsU(solution.nextPointsU);
-      setGeometryState((prev) =>
-        dispatchGeometryCommand(prev, {
-          type: 'SYNC_BASE_POINTS',
-          pointsU: solution.nextPointsU!,
-          R,
-        })
+      setStandState((curr) =>
+        syncStandPointsU(curr, solution.nextPointsU!, scale, { recordHistory: true, resetBaseline: true })
       );
-      setBaselineSnapshot(createGeometrySnapshot({ pointsU: solution.nextPointsU, R, scale }));
       return { success: true };
     },
-    [geometryState, pointsU, R, scale]
+    [pointsU, scale]
   );
 
   // Full Triangle Configuration solver (Two Angles -> Auto 3rd, or Three Angles with sum=180°)
@@ -329,23 +380,15 @@ function StandAppContent() {
           infoMessage: solution.infoMessage,
         };
       }
-      // Record previous state for single-step atomic undo
-      setHistory((curr) => pushHistoryState(curr, geometryState));
-      setPointsU(solution.nextPointsU);
-      setGeometryState((prev) =>
-        dispatchGeometryCommand(prev, {
-          type: 'SYNC_BASE_POINTS',
-          pointsU: solution.nextPointsU!,
-          R,
-        })
+      setStandState((curr) =>
+        syncStandPointsU(curr, solution.nextPointsU!, scale, { recordHistory: true, resetBaseline: true })
       );
-      setBaselineSnapshot(createGeometrySnapshot({ pointsU: solution.nextPointsU, R, scale }));
       return {
         success: true,
         resolvedAngles: solution.resolvedAngles,
       };
     },
-    [geometryState, pointsU, R, scale]
+    [pointsU, scale]
   );
 
   const handleMoveSchoolPoint = useCallback(
@@ -361,30 +404,9 @@ function StandAppContent() {
   );
 
   // Centralized Geometry Undo Action
-  const canUndoAction = canUndo(history);
-
   const handleUndo = useCallback(() => {
-    const popped = popHistoryState(history);
-    if (!popped) return;
-
-    setHistory(popped.newHistory);
-    const restored = popped.restoredState;
-    setGeometryState(restored);
-    setPointsU(restored.pointsU);
-    setBaselineSnapshot(createGeometrySnapshot({ pointsU: restored.pointsU, R, scale }));
-
-    // Deselect entity if no longer present in restored state
-    if (selectedSchoolEntityId) {
-      const exists =
-        restored.points[selectedSchoolEntityId] ||
-        restored.segments[selectedSchoolEntityId] ||
-        restored.lines[selectedSchoolEntityId] ||
-        restored.circles[selectedSchoolEntityId];
-      if (!exists) {
-        setSelectedSchoolEntityId(null);
-      }
-    }
-  }, [history, R, scale, selectedSchoolEntityId]);
+    setStandState((curr) => undoStandActivePlane(curr, scale).nextState);
+  }, [scale]);
 
   // Global Ctrl+Z / Cmd+Z shortcut for Undo
   useEffect(() => {
@@ -401,7 +423,6 @@ function StandAppContent() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo]);
-
 
   // Compute geometry & engine results
   const classicalEngine = useMemo(() => new ClassicalEngine(), []);
@@ -420,11 +441,6 @@ function StandAppContent() {
   const activeResult = currentEngine === 'classical' ? classicalResult : matrixResult;
   const geoBase = useMemo(() => computeGeometryBase(pointsU, R), [pointsU, R]);
 
-  // Baseline snapshot for temporal observation (t0 -> t1)
-  const [baselineSnapshot, setBaselineSnapshot] = useState(() =>
-    createGeometrySnapshot({ pointsU, R, scale })
-  );
-
   // Current snapshot derived purely from geometry parameters (Rule 3: Snapshot !== EngineResult)
   const currentSnapshot = useMemo(
     () => createGeometrySnapshot({ pointsU, R, scale }),
@@ -439,7 +455,6 @@ function StandAppContent() {
 
   // Handlers
   const handleSelectPreset = (type: 'acute' | 'right' | 'obtuse') => {
-    setHistory((curr) => pushHistoryState(curr, geometryState));
     let newPts = { A: 0.08, B: 0.42, C: 0.75 };
     if (type === 'acute') {
       newPts = { A: 0.08, B: 0.42, C: 0.75 };
@@ -448,16 +463,14 @@ function StandAppContent() {
     } else if (type === 'obtuse') {
       newPts = { A: 0.04, B: 0.18, C: 0.76 };
     }
-    handleChangePointsU(newPts);
-    setBaselineSnapshot(createGeometrySnapshot({ pointsU: newPts, R, scale }));
+    setStandState((curr) => applyStandPreset(curr, newPts, scale));
   };
 
   const handleReset = () => {
-    setHistory((curr) => pushHistoryState(curr, geometryState));
     const defaultPts = { A: 0.08, B: 0.42, C: 0.75 };
-    handleChangePointsU(defaultPts);
     setRotationDeg(0);
-    setBaselineSnapshot(createGeometrySnapshot({ pointsU: defaultPts, R, scale }));
+    setViewport(DEFAULT_VIEWPORT_STATE);
+    setStandState((curr) => applyStandPreset(curr, defaultPts, scale));
   };
 
   const handleLoadProjectState = useCallback(
@@ -466,11 +479,11 @@ function StandAppContent() {
       settings?: GeometryProjectSettings,
       _projectName?: string
     ) => {
-      setGeometryState(nextState);
-      setPointsU({ ...nextState.pointsU });
-      setHistory(createInitialHistory(nextState));
-      setSelectedSchoolEntityId(null);
+      setStandState((curr) => loadProjectIntoStand(curr, nextState, scale));
+      setInteractionState(DEFAULT_SEMANTIC_INTERACTION_STATE);
+      setActiveHighlight(null);
       setIsFrozen(false);
+      setViewport(DEFAULT_VIEWPORT_STATE);
 
       if (settings) {
         if (settings.rotationDeg !== undefined) setRotationDeg(settings.rotationDeg);
@@ -481,14 +494,6 @@ function StandAppContent() {
           if (settings.clientModeHint === 'school') setRightPanelTab('school');
         }
       }
-
-      setBaselineSnapshot(
-        createGeometrySnapshot({
-          pointsU: nextState.pointsU,
-          R: nextState.R,
-          scale: settings?.scale ?? scale,
-        })
-      );
     },
     [scale]
   );
@@ -653,6 +658,27 @@ function StandAppContent() {
         </div>
       </header>
 
+      {standState.notice && (
+        <div className={`px-4 py-2.5 text-xs flex items-center justify-between border-b ${
+          standState.notice.type === 'error'
+            ? 'bg-rose-50 text-rose-900 border-rose-200'
+            : standState.notice.type === 'warning'
+            ? 'bg-amber-50 text-amber-900 border-amber-200'
+            : 'bg-indigo-50 text-indigo-900 border-indigo-200'
+        }`}>
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span className="font-semibold">{standState.notice.message}</span>
+          </div>
+          <button
+            onClick={() => setStandState((curr) => dismissStandNotice(curr))}
+            className="px-2 py-0.5 rounded hover:bg-black/5 font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Research Plane 1 + Plane 2 Control Bar */}
       <ResearchPlaneBar
         session={researchSession}
@@ -729,12 +755,16 @@ function StandAppContent() {
                     onChangeRotation={setRotationDeg}
                     scaleMode={scaleMode}
                     onChangeScaleMode={setScaleMode}
-                    activeHighlight={activeHighlight}
-                    onHoverHighlight={setActiveHighlight}
+                    activeHighlight={syncedActiveHighlight}
+                    onHoverHighlight={handleHoverHighlight}
                     engineResult={activeResult}
                     R={R}
                     scale={scale}
                     onChangeScale={setScale}
+                    activePlane={activePlane}
+                    selectedSemanticId={interactionState.selection.selectedId}
+                    onSelectSemanticId={handleSelectSemanticId}
+                    onHoverSemanticId={handleHoverSemanticId}
                     schoolMode={true}
                     schoolState={geometryState}
                     schoolPreview={previewData}
@@ -748,6 +778,14 @@ function StandAppContent() {
                     onMoveSchoolPoint={handleMoveSchoolPoint}
                     onDragStart={handleDragStart}
                     onDragCommit={handleDragCommit}
+                    viewport={viewport}
+                    onChangeViewport={setViewport}
+                    gridState={gridState}
+                    onChangeGridState={setGridState}
+                    layerState={layerState}
+                    onChangeLayerState={setLayerState}
+                    circularGridState={circularGridState}
+                    onChangeCircularGridState={setCircularGridState}
                     overlayEnabled={researchSession.overlay.enabled}
                     overlayMix={researchSession.overlay.mix}
                     overlayPlane1State={researchSession.plane1}
@@ -763,16 +801,28 @@ function StandAppContent() {
                 onChangeRotation={setRotationDeg}
                 scaleMode={scaleMode}
                 onChangeScaleMode={setScaleMode}
-                activeHighlight={activeHighlight}
-                onHoverHighlight={setActiveHighlight}
+                activeHighlight={syncedActiveHighlight}
+                onHoverHighlight={handleHoverHighlight}
                 engineResult={activeResult}
                 R={R}
                 scale={scale}
                 onChangeScale={setScale}
+                activePlane={activePlane}
+                selectedSemanticId={interactionState.selection.selectedId}
+                onSelectSemanticId={handleSelectSemanticId}
+                onHoverSemanticId={handleHoverSemanticId}
                 schoolMode={false}
                 schoolState={activeGeometryState}
                 onDragStart={handleDragStart}
                 onDragCommit={handleDragCommit}
+                viewport={viewport}
+                onChangeViewport={setViewport}
+                gridState={gridState}
+                onChangeGridState={setGridState}
+                layerState={layerState}
+                onChangeLayerState={setLayerState}
+                circularGridState={circularGridState}
+                onChangeCircularGridState={setCircularGridState}
                 overlayEnabled={researchSession.overlay.enabled}
                 overlayMix={researchSession.overlay.mix}
                 overlayPlane1State={researchSession.plane1}
@@ -890,17 +940,35 @@ function StandAppContent() {
 
           {rightPanelTab === 'school' ? (
             <ErrorBoundary fallbackTitle="Ошибка отображения объектов чертежа">
-              <SchoolObjectInventory
-                geometryState={geometryState}
-                scale={scale}
-                activeTool={activeSchoolTool}
-                selectedEntityId={selectedSchoolEntityId}
-                onSelectEntity={setSelectedSchoolEntityId}
-              />
+              <div className="space-y-4">
+                <EntityInspectorCard
+                  projection={inspectedProjection}
+                  interaction={interactionState}
+                  activePlane={activePlane}
+                  onClearSelection={handleClearSemanticSelection}
+                  onEnableLayer={handleEnableSemanticLayer}
+                  onSwitchPlane={handleSelectActivePlane}
+                />
+                <SchoolObjectInventory
+                  geometryState={geometryState}
+                  scale={scale}
+                  activeTool={activeSchoolTool}
+                  selectedEntityId={selectedSchoolEntityId}
+                  onSelectEntity={handleSelectSchoolEntityId}
+                />
+              </div>
             </ErrorBoundary>
           ) : rightPanelTab === 'config' ? (
             <ErrorBoundary fallbackTitle="Ошибка отображения семантической конфигурации">
               <div className="space-y-4">
+                <EntityInspectorCard
+                  projection={inspectedProjection}
+                  interaction={interactionState}
+                  activePlane={activePlane}
+                  onClearSelection={handleClearSemanticSelection}
+                  onEnableLayer={handleEnableSemanticLayer}
+                  onSwitchPlane={handleSelectActivePlane}
+                />
                 {researchSession.plane2 && (
                   <Plane2WorkspacePanel
                     workspace={researchSession.plane2}
@@ -911,24 +979,13 @@ function StandAppContent() {
                 <GeometryConfigurationPanel
                   geometryState={activeGeometryState}
                   scale={scale}
+                  activePlane={activePlane}
+                  selectedSemanticId={interactionState.selection.selectedId}
+                  hoveredSemanticId={interactionState.hover.hoveredId}
+                  onSelectEntity={handleSelectSemanticId}
+                  onHoverEntity={handleHoverSemanticId}
                   onStateUpdate={(nextState) => {
-                    if (researchSession.activePlane === 'PLANE_1') {
-                      updateGeometryState(nextState);
-                    } else if (researchSession.plane2) {
-                      setResearchSession((prev) => ({
-                        ...prev,
-                        plane2: prev.plane2
-                          ? { ...prev.plane2, geometryState: nextState, isModified: true }
-                          : null,
-                      }));
-                    }
-                    if (
-                      nextState.pointsU.A !== pointsU.A ||
-                      nextState.pointsU.B !== pointsU.B ||
-                      nextState.pointsU.C !== pointsU.C
-                    ) {
-                      setPointsU(nextState.pointsU);
-                    }
+                    setStandState((curr) => applyStandExternalState(curr, nextState, scale));
                   }}
                 />
               </div>
@@ -938,14 +995,7 @@ function StandAppContent() {
               <AAMGatewayPanel
                 geometryState={geometryState}
                 onApplyState={(nextState) => {
-                  setGeometryState(nextState);
-                  if (
-                    nextState.pointsU.A !== pointsU.A ||
-                    nextState.pointsU.B !== pointsU.B ||
-                    nextState.pointsU.C !== pointsU.C
-                  ) {
-                    setPointsU(nextState.pointsU);
-                  }
+                  setStandState((curr) => applyStandExternalState(curr, nextState, scale));
                 }}
                 scale={scale}
               />
@@ -953,6 +1003,16 @@ function StandAppContent() {
           ) : rightPanelTab === 'stats' ? (
 
             <ErrorBoundary fallbackTitle="Ошибка отображения лаборатории">
+              {/* 0. STG-5 SYNCHRONIZED ENTITY INSPECTOR */}
+              <EntityInspectorCard
+                projection={inspectedProjection}
+                interaction={interactionState}
+                activePlane={activePlane}
+                onClearSelection={handleClearSemanticSelection}
+                onEnableLayer={handleEnableSemanticLayer}
+                onSwitchPlane={handleSelectActivePlane}
+              />
+
               {/* 1. TRIANGLE STATE */}
               <TriangleStateTable
                 vertices={geoBase.vertices}
@@ -960,10 +1020,13 @@ function StandAppContent() {
                 matrixResult={matrixResult}
                 R={R}
                 scale={scale}
-                activeHighlight={activeHighlight}
-                onHoverHighlight={setActiveHighlight}
+                activeHighlight={syncedActiveHighlight}
+                onHoverHighlight={handleHoverHighlight}
+                activePlane={activePlane}
+                selectedSemanticId={interactionState.selection.selectedId}
+                onSelectEntity={handleSelectSemanticId}
                 transition={transition}
-                onResetBaseline={() => setBaselineSnapshot(currentSnapshot)}
+                onResetBaseline={() => setStandState((curr) => resetStandActiveBaseline(curr, currentSnapshot))}
                 onApplyTriangleAngles={handleApplyTriangleAngles}
                 onApplySingleTargetAngle={handleApplyTargetAngle}
               />
@@ -971,19 +1034,25 @@ function StandAppContent() {
               {/* 2. RELATION MAP */}
               <RelationMap
                 engineResult={activeResult}
-                activeHighlight={activeHighlight}
-                onHoverHighlight={setActiveHighlight}
+                activeHighlight={syncedActiveHighlight}
+                onHoverHighlight={handleHoverHighlight}
                 scale={scale}
+                activePlane={activePlane}
+                selectedSemanticId={interactionState.selection.selectedId}
+                onSelectEntity={handleSelectSemanticId}
               />
 
               {/* 3. ARC / CHORD TABLE */}
               <ArcChordTable
                 engineResult={activeResult}
                 scaleMode={scaleMode}
-                activeHighlight={activeHighlight}
-                onHoverHighlight={setActiveHighlight}
+                activeHighlight={syncedActiveHighlight}
+                onHoverHighlight={handleHoverHighlight}
                 R={R}
                 scale={scale}
+                activePlane={activePlane}
+                selectedSemanticId={interactionState.selection.selectedId}
+                onSelectEntity={handleSelectSemanticId}
               />
 
               {/* 4. TOPOLOGICAL CLASS */}
@@ -993,17 +1062,15 @@ function StandAppContent() {
 
               {/* 5. GEOMETRY CONFIGURATION VIEW (GCM-01) */}
               <GeometryConfigurationPanel
-                geometryState={geometryState}
+                geometryState={activeGeometryState}
                 scale={scale}
+                activePlane={activePlane}
+                selectedSemanticId={interactionState.selection.selectedId}
+                hoveredSemanticId={interactionState.hover.hoveredId}
+                onSelectEntity={handleSelectSemanticId}
+                onHoverEntity={handleHoverSemanticId}
                 onStateUpdate={(nextState) => {
-                  setGeometryState(nextState);
-                  if (
-                    nextState.pointsU.A !== pointsU.A ||
-                    nextState.pointsU.B !== pointsU.B ||
-                    nextState.pointsU.C !== pointsU.C
-                  ) {
-                    setPointsU(nextState.pointsU);
-                  }
+                  setStandState((curr) => applyStandExternalState(curr, nextState, scale));
                 }}
               />
 
@@ -1059,13 +1126,13 @@ function StandAppContent() {
                 matrixResult={matrixResult}
                 R={R}
                 scale={scale}
-                activeHighlight={activeHighlight}
-                onHoverHighlight={setActiveHighlight}
+                activeHighlight={syncedActiveHighlight}
+                onHoverHighlight={handleHoverHighlight}
                 onSelectPreset={handleSelectPreset}
                 frozenSnapshot={frozenSnapshot}
                 isFrozen={isFrozen}
                 pointsU={pointsU}
-                onChangePoints={setPointsU}
+                onChangePoints={handleChangePointsU}
                 scaleMode={scaleMode}
                 onChangeScaleMode={setScaleMode}
               />

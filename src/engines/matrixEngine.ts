@@ -1,8 +1,42 @@
 import { EngineResult, TriangleClass, VertexId } from '../types';
 import { computeGeometryBase } from './geometryState';
+import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE } from './geometryIntersections';
+
+const CYCLIC_DEGENERACY_EPS = 1e-6;
 
 export class MatrixEngine {
   compute(pointsU: { A: number; B: number; C: number }, R: number): EngineResult {
+    const inputsValid =
+      Boolean(pointsU) &&
+      Number.isFinite(pointsU.A) &&
+      Number.isFinite(pointsU.B) &&
+      Number.isFinite(pointsU.C) &&
+      Number.isFinite(R) &&
+      R > GEOMETRY_MIN_ABSOLUTE_TOLERANCE;
+
+    if (!inputsValid) {
+      return {
+        engineName: 'matrix',
+        engineDisplayName: 'RELATIONAL / MATRIX (Structural)',
+        arcs: { AB: 0, BC: 0, CA: 0 },
+        angles: { A: 0, B: 0, C: 0 },
+        chords: { AB: 0, BC: 0, CA: 0 },
+        perimeter: 0,
+        area: 0,
+        classification: 'degenerate',
+        classificationName: 'Вырожденный',
+        centerPositionDesc: 'Невалидные параметры окружности или координат вершин',
+        isDegenerate: true,
+        anglesValid: false,
+        degeneracyReason: 'Невалидные координаты вершин или радиус R <= 0',
+        ops: { addSub: 0, mulDiv: 0, sqrt: 0, trig: 0, total: 0 },
+        computationSteps: [
+          '1. Проверка входных параметров выявила невалидные координаты или радиус R ≤ 0',
+          '2. Конфигурация классифицирована как вырожденная',
+        ],
+      };
+    }
+
     const geo = computeGeometryBase(pointsU, R);
 
     let addSub = 0;
@@ -11,30 +45,62 @@ export class MatrixEngine {
     let trig = 0;
 
     // Step 1: Cyclic Arc Partitioning from points on circle (u_A, u_B, u_C)
-    // Points cyclic sort & delta intervals (d1 + d2 + d3 = 1.0)
-    // 3 interval subtractions + cyclic wrap
     addSub += 4;
 
     const arcAB = geo.arcs.AB.fraction;
     const arcBC = geo.arcs.BC.fraction;
     const arcCA = geo.arcs.CA.fraction;
 
+    // Step 4 (metric chords) also computed cleanly before checking degeneracy
+    trig += 3;
+    mulDiv += 6;
+    const L_AB = 2 * R * Math.sin(arcAB * Math.PI);
+    const L_BC = 2 * R * Math.sin(arcBC * Math.PI);
+    const L_CA = 2 * R * Math.sin(arcCA * Math.PI);
+
+    addSub += 2;
+    const perimeter = L_AB + L_BC + L_CA;
+
+    const chordTol = Math.max(GEOMETRY_MIN_ABSOLUTE_TOLERANCE, R * 1e-8);
+    const hasCoincidentVertices =
+      arcAB < CYCLIC_DEGENERACY_EPS ||
+      arcBC < CYCLIC_DEGENERACY_EPS ||
+      arcCA < CYCLIC_DEGENERACY_EPS ||
+      L_AB <= chordTol ||
+      L_BC <= chordTol ||
+      L_CA <= chordTol;
+
+    if (hasCoincidentVertices) {
+      return {
+        engineName: 'matrix',
+        engineDisplayName: 'RELATIONAL / MATRIX (Structural)',
+        arcs: { AB: arcAB, BC: arcBC, CA: arcCA },
+        angles: { A: 0, B: 0, C: 0 },
+        chords: { AB: L_AB, BC: L_BC, CA: L_CA },
+        perimeter,
+        area: 0,
+        classification: 'degenerate',
+        classificationName: 'Вырожденный',
+        centerPositionDesc: 'Вырожденная конфигурация: совпадающие вершины (углы не определены)',
+        isDegenerate: true,
+        anglesValid: false,
+        degeneracyReason: 'Совпадающие вершины треугольника (нулевая дуга)',
+        ops: { addSub, mulDiv, sqrt, trig, total: addSub + mulDiv + sqrt + trig },
+        computationSteps: [
+          '1. Циклический порядок точек на окружности: (uA, uB, uC)',
+          '2. Обнаружено совпадение вершин (минимальная дуга < 1e-6)',
+          '3. Конфигурация классифицирована как вырожденная (без фиктивных углов)',
+        ],
+      };
+    }
+
     // Step 2: Inscribed Angle Theorem (Relational opposite law)
-    // Each inscribed angle is half of central angle = fraction * 360 / 2 = fraction * 180
-    // Opposite mappings:
-    // A ↔ Arc BC
-    // B ↔ Arc CA
-    // C ↔ Arc AB
     mulDiv += 3;
     const angleA = arcBC * 180;
     const angleB = arcCA * 180;
     const angleC = arcAB * 180;
 
     // Step 3: Pure Algebraic Classification from Arc Partition
-    // NO TRIG, NO SQRT required!
-    // If maxArc < 0.5 -> acute (center O strictly inside)
-    // If maxArc == 0.5 -> right (center O on diameter chord)
-    // If maxArc > 0.5 -> obtuse (center O outside)
     addSub += 2;
     const maxArc = Math.max(arcAB, arcBC, arcCA);
 
@@ -64,28 +130,18 @@ export class MatrixEngine {
       centerPositionDesc = 'Центр O вне треугольника (одна дуга > 1/2 круга)';
     }
 
-    // Step 4: Metric Layer (Chord Conversion)
-    // Chords computed via circle relation: L = 2R * sin(d * π)
-    // Note: requires metric conversion function
-    trig += 3;
-    mulDiv += 6;
-
-    const L_AB = 2 * R * Math.sin(arcAB * Math.PI);
-    const L_BC = 2 * R * Math.sin(arcBC * Math.PI);
-    const L_CA = 2 * R * Math.sin(arcCA * Math.PI);
-
-    // Perimeter
-    addSub += 2;
-    const perimeter = L_AB + L_BC + L_CA;
-
-    // Area: can be computed via central sectors or Heron
-    // Area = (1/2) * R^2 * [sin(2π·d1) + sin(2π·d2) - sin(2π·d3)] (accounting for orientation)
-    // or through standard metric semiperimeter for exact numerical match
+    // Scale-normalized Heron area
     addSub += 4;
     mulDiv += 4;
     sqrt += 1;
-    const s = perimeter / 2;
-    const area = Math.sqrt(Math.max(0, s * (s - L_AB) * (s - L_BC) * (s - L_CA)));
+    const scaleMax = Math.max(L_AB, L_BC, L_CA);
+    const a = L_BC / scaleMax;
+    const b = L_CA / scaleMax;
+    const c = L_AB / scaleMax;
+    const sNorm = (a + b + c) / 2;
+    const areaNorm = Math.sqrt(Math.max(0, sNorm * (sNorm - a) * (sNorm - b) * (sNorm - c)));
+    const rawArea = areaNorm * scaleMax * scaleMax;
+    const area = Number.isFinite(rawArea) ? rawArea : 0;
 
     const total = addSub + mulDiv + sqrt + trig;
 
@@ -112,6 +168,8 @@ export class MatrixEngine {
       classification,
       classificationName,
       centerPositionDesc,
+      isDegenerate: false,
+      anglesValid: true,
       isRightAngleVertex,
       diameterSide,
       ops: {

@@ -5,9 +5,12 @@
 import { FullGeometryState } from '../../../engines/geometryState';
 import { computeGeometryBase } from '../../../engines/geometryState';
 import {
+  GEOMETRY_MIN_ABSOLUTE_TOLERANCE,
   pointToLineDistance,
   intersectLineCircle,
-  distance2D,
+  isPointOnCircle,
+  getScaleAwareTolerance,
+  getPointCoincidenceTolerance,
 } from '../../../engines/geometryIntersections';
 import { VerifiedGeometryFacts } from './schoolKnowledgeTypes';
 
@@ -21,13 +24,19 @@ export function extractVerifiedFacts(
 ): VerifiedGeometryFacts | null {
   if (!entityId || !state) return null;
 
+  const baseCircle = state.circles['base_circle'];
+  const baseCenter = baseCircle ? state.points[baseCircle.centerId] : undefined;
+  const baseRadius = baseCircle?.radius ?? state.R;
+  const centerPos = baseCenter ? { x: baseCenter.x, y: baseCenter.y } : { x: 0, y: 0 };
+  const sepTol = getPointCoincidenceTolerance(baseRadius);
+
   // 1. Check Points
   if (state.points[entityId]) {
     const pt = state.points[entityId];
-    const isCenter = pt.id === 'O' || (Math.hypot(pt.x, pt.y) < 1e-4);
-    const distFromOrigin = Math.hypot(pt.x, pt.y);
-    const isPointOnCircle =
-      Boolean(pt.onCircle) || Math.abs(distFromOrigin - state.R) < 1e-3;
+    const isCenter = pt.id === 'O' || Math.hypot(pt.x - centerPos.x, pt.y - centerPos.y) <= sepTol;
+    const isPointOnCircleFlag =
+      Boolean(pt.onCircle) ||
+      Boolean(baseCircle && isPointOnCircle(pt, centerPos, baseRadius));
 
     // Check if this point is vertex C and subtends diameter AB
     const geoBase = computeGeometryBase(state.pointsU, state.R);
@@ -52,7 +61,7 @@ export function extractVerifiedFacts(
     return {
       entityId: pt.id,
       entityType: 'point',
-      isPointOnCircle,
+      isPointOnCircle: isPointOnCircleFlag,
       isCenter,
       isBaseVertex: Boolean(pt.isBaseVertex),
       pointRole: pt.role,
@@ -74,11 +83,16 @@ export function extractVerifiedFacts(
     if (!p1 || !p2) return null;
 
     const endpointsOnCircle =
-      (Boolean(p1.onCircle) || Boolean(p1.isBaseVertex) || Math.abs(Math.hypot(p1.x, p1.y) - state.R) < 1e-3) &&
-      (Boolean(p2.onCircle) || Boolean(p2.isBaseVertex) || Math.abs(Math.hypot(p2.x, p2.y) - state.R) < 1e-3);
+      (Boolean(p1.onCircle) ||
+        Boolean(p1.isBaseVertex) ||
+        Boolean(baseCircle && isPointOnCircle(p1, centerPos, baseRadius))) &&
+      (Boolean(p2.onCircle) ||
+        Boolean(p2.isBaseVertex) ||
+        Boolean(baseCircle && isPointOnCircle(p2, centerPos, baseRadius)));
 
-    const distToCenter = pointToLineDistance({ x: 0, y: 0 }, p1, p2);
-    const passesThroughCenter = distToCenter < 1e-3;
+    const distToCenter = pointToLineDistance(centerPos, p1, p2);
+    const passesThroughCenter = distToCenter <= sepTol;
+    const diamTol = getScaleAwareTolerance(baseRadius, 1e-4, GEOMETRY_MIN_ABSOLUTE_TOLERANCE);
 
     let isDiameter = false;
     let subtendedArcDeg: number | undefined = undefined;
@@ -91,7 +105,7 @@ export function extractVerifiedFacts(
         isDiameter = geoBase.arcs[key].isDiameter;
         subtendedArcDeg = geoBase.arcs[key].deg;
       }
-    } else if (endpointsOnCircle && passesThroughCenter && Math.abs(seg.length - 2 * state.R) < 1e-2) {
+    } else if (endpointsOnCircle && passesThroughCenter && Math.abs(seg.length - 2 * baseRadius) <= diamTol) {
       isDiameter = true;
       subtendedArcDeg = 180;
     }

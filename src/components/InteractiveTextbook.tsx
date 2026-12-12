@@ -39,6 +39,7 @@ import { evaluateThalesCard } from '../presentation/templates/thalesCardTemplate
 import { FullGeometryState, createDefaultGeometryState } from '../engines/constructionCore';
 import { useI18n } from '../i18n';
 import { SimilarityReferenceSection } from './SimilarityReferenceSection';
+import type { ViewSource } from '../engines/viewport/semanticIdentity';
 
 interface InteractiveTextbookProps {
   vertices: VertexPoint[];
@@ -48,7 +49,7 @@ interface InteractiveTextbookProps {
   R: number;
   scale?: number;
   activeHighlight: ActiveHighlight;
-  onHoverHighlight: (highlight: ActiveHighlight) => void;
+  onHoverHighlight: (highlight: ActiveHighlight, source?: ViewSource) => void;
   onSelectPreset: (type: 'acute' | 'right' | 'obtuse') => void;
   frozenSnapshot: FrozenSnapshot | null;
   isFrozen: boolean;
@@ -144,6 +145,10 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
   const chords = activeSourceResult.chords;
   const angles = activeSourceResult.angles;
   const arcs = activeSourceResult.arcs;
+  const anglesValid =
+    activeSourceResult.anglesValid !== false &&
+    activeSourceResult.classification !== 'degenerate';
+  const fmtAngle = (val: number) => (anglesValid && Number.isFinite(val) ? `${val.toFixed(1)}°` : '—');
 
   // Degrees of central angles corresponding to arcs
   const centralDegAB = arcs.AB * 360;
@@ -341,7 +346,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
            ========================================================= */}
         <EducationalCardView
           viewModel={thalesCardViewModel}
-          onHoverHighlight={onHoverHighlight}
+          onHoverHighlight={(hl) => onHoverHighlight(hl, 'textbook')}
           isActive={isThalesCardActive}
           onToggleActive={() => setIsThalesCardActive((prev) => !prev)}
         />
@@ -363,8 +368,8 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               title="Длина хорды AB (сторона треугольника AB)"
               categoryBadge="Сторона AB"
               isHighlighted={activeHighlight?.type === 'side' && activeHighlight.id === 'AB'}
-              onMouseEnter={() => onHoverHighlight({ type: 'side', id: 'AB' })}
-              onMouseLeave={() => onHoverHighlight(null)}
+              onMouseEnter={() => onHoverHighlight({ type: 'side', id: 'AB' }, 'textbook')}
+              onMouseLeave={() => onHoverHighlight(null, 'textbook')}
               description="Сторона треугольника AB является хордой описанной окружности. Хорда стягивает дугу AB с центральным углом α."
               classicalBlock={
                 <div className="space-y-2 text-xs">
@@ -415,20 +420,20 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               title="Длина хорды BC (сторона треугольника BC)"
               categoryBadge="Сторона BC"
               isHighlighted={activeHighlight?.type === 'side' && activeHighlight.id === 'BC'}
-              onMouseEnter={() => onHoverHighlight({ type: 'side', id: 'BC' })}
-              onMouseLeave={() => onHoverHighlight(null)}
+              onMouseEnter={() => onHoverHighlight({ type: 'side', id: 'BC' }, 'textbook')}
+              onMouseLeave={() => onHoverHighlight(null, 'textbook')}
               description="Сторона BC стягивает дугу BC и лежит напротив вписанного угла ∠A."
               classicalBlock={
                 <div className="space-y-2 text-xs">
                   <div className="bg-indigo-50/70 p-3 rounded-lg border border-indigo-100 font-mono">
                     <div className="text-indigo-950 font-bold text-sm">BC = 2R · sin(α_BC / 2) = 2R · sin(∠A)</div>
                     <div className="text-slate-500 text-[11px] mt-1">
-                      α_BC = {centralDegBC.toFixed(1)}°, противоположный вписанный угол ∠A = {angles.A.toFixed(1)}°.
+                      α_BC = {centralDegBC.toFixed(1)}°, противоположный вписанный угол ∠A = {fmtAngle(angles.A)}.
                     </div>
                   </div>
                   <div className="bg-white p-3 rounded-lg border border-slate-200 space-y-1">
                     <div className="font-mono text-slate-800 text-xs">
-                      BC = 2 · {activeRadius} · sin({angles.A.toFixed(1)}°) = 2 · {activeRadius} · {Math.sin(angles.A * Math.PI / 180).toFixed(4)}
+                      BC = 2 · {activeRadius} · sin({fmtAngle(angles.A)}) = 2 · {activeRadius} · {Math.sin(angles.A * Math.PI / 180).toFixed(4)}
                     </div>
                     <div className="font-mono font-bold text-emerald-700 text-sm pt-1 border-t border-slate-100 flex items-center justify-between">
                       <span>Итог: BC = {lenBC.mm}</span>
@@ -456,20 +461,20 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               title="Длина хорды CA (сторона треугольника CA)"
               categoryBadge="Сторона CA"
               isHighlighted={activeHighlight?.type === 'side' && activeHighlight.id === 'CA'}
-              onMouseEnter={() => onHoverHighlight({ type: 'side', id: 'CA' })}
-              onMouseLeave={() => onHoverHighlight(null)}
+              onMouseEnter={() => onHoverHighlight({ type: 'side', id: 'CA' }, 'textbook')}
+              onMouseLeave={() => onHoverHighlight(null, 'textbook')}
               description="Сторона CA стягивает дугу CA и лежит напротив вписанного угла ∠B."
               classicalBlock={
                 <div className="space-y-2 text-xs">
                   <div className="bg-indigo-50/70 p-3 rounded-lg border border-indigo-100 font-mono">
                     <div className="text-indigo-950 font-bold text-sm">CA = 2R · sin(α_CA / 2) = 2R · sin(∠B)</div>
                     <div className="text-slate-500 text-[11px] mt-1">
-                      α_CA = {centralDegCA.toFixed(1)}°, противоположный угол ∠B = {angles.B.toFixed(1)}°.
+                      α_CA = {centralDegCA.toFixed(1)}°, противоположный угол ∠B = {fmtAngle(angles.B)}.
                     </div>
                   </div>
                   <div className="bg-white p-3 rounded-lg border border-slate-200 space-y-1">
                     <div className="font-mono text-slate-800 text-xs">
-                      CA = 2 · {activeRadius} · sin({angles.B.toFixed(1)}°) = 2 · {activeRadius} · {Math.sin(angles.B * Math.PI / 180).toFixed(4)}
+                      CA = 2 · {activeRadius} · sin({fmtAngle(angles.B)}) = 2 · {activeRadius} · {Math.sin(angles.B * Math.PI / 180).toFixed(4)}
                     </div>
                     <div className="font-mono font-bold text-emerald-700 text-sm pt-1 border-t border-slate-100 flex items-center justify-between">
                       <span>Итог: CA = {lenCA.mm}</span>
@@ -514,14 +519,14 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               classicalBlock={
                 <div className="space-y-2 text-xs">
                   <div className="bg-indigo-50/70 p-3 rounded-lg border border-indigo-100 font-mono text-slate-800">
-                    <div className="font-bold text-sm text-indigo-950">∠A = ½ · Дуга(BC) = ½ · {centralDegBC.toFixed(1)}° = {angles.A.toFixed(1)}°</div>
-                    <div className="font-bold text-sm text-indigo-950 mt-1">∠B = ½ · Дуга(CA) = ½ · {centralDegCA.toFixed(1)}° = {angles.B.toFixed(1)}°</div>
-                    <div className="font-bold text-sm text-indigo-950 mt-1">∠C = ½ · Дуга(AB) = ½ · {centralDegAB.toFixed(1)}° = {angles.C.toFixed(1)}°</div>
+                    <div className="font-bold text-sm text-indigo-950">∠A = ½ · Дуга(BC) = ½ · {centralDegBC.toFixed(1)}° = {fmtAngle(angles.A)}</div>
+                    <div className="font-bold text-sm text-indigo-950 mt-1">∠B = ½ · Дуга(CA) = ½ · {centralDegCA.toFixed(1)}° = {fmtAngle(angles.B)}</div>
+                    <div className="font-bold text-sm text-indigo-950 mt-1">∠C = ½ · Дуга(AB) = ½ · {centralDegAB.toFixed(1)}° = {fmtAngle(angles.C)}</div>
                   </div>
                   <div className="bg-white p-3 rounded-lg border border-slate-200 font-mono text-xs flex justify-between items-center text-indigo-700 font-bold">
                     <span>Сумма углов: ∠A + ∠B + ∠C = 180°</span>
-                    <span className="text-emerald-700">
-                      {(angles.A + angles.B + angles.C).toFixed(1)}° = 180° ✓
+                    <span className={anglesValid ? 'text-emerald-700' : 'text-rose-700'}>
+                      {anglesValid ? `${(angles.A + angles.B + angles.C).toFixed(1)}° = 180° ✓` : '— (вырожден)'}
                     </span>
                   </div>
                 </div>
@@ -696,7 +701,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
                   <div className="bg-indigo-50/70 p-3 rounded-lg border border-indigo-100 font-mono space-y-1.5">
                     <div className="text-indigo-950 font-bold text-sm">Формула 1: S = ½ · a · b · sin(∠C)</div>
                     <div className="text-slate-600 text-[11px]">
-                      S = ½ · {chords.BC.toFixed(1)} · {chords.CA.toFixed(1)} · sin({angles.C.toFixed(1)}°)
+                      S = ½ · {chords.BC.toFixed(1)} · {chords.CA.toFixed(1)} · sin({fmtAngle(angles.C)})
                     </div>
                     <div className="text-indigo-950 font-bold text-sm pt-1 border-t border-indigo-200/60">
                       Формула 2: S = (a · b · c) / (4R)
@@ -721,7 +726,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
                   </div>
                   <p className="text-slate-600 text-[11px] leading-relaxed">
                     Поскольку a = 2R sin A, b = 2R sin B, c = 2R sin C, площадь можно выразить напрямую через три вписанных угла и радиус окружности:
-                    S = 2 · {activeRadius}² · sin({angles.A.toFixed(1)}°) · sin({angles.B.toFixed(1)}°) · sin({angles.C.toFixed(1)}°).
+                    S = 2 · {activeRadius}² · sin({fmtAngle(angles.A)}) · sin({fmtAngle(angles.B)}) · sin({fmtAngle(angles.C)}).
                   </p>
                   <div className="font-mono text-emerald-800 font-bold text-xs bg-white p-2 rounded border border-emerald-200">
                     S = {areaFormat.mm} ({areaFormat.px})
@@ -924,8 +929,8 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               categoryBadge="8.1. Смысл числа π"
               description="Возьмём любой круг. Измерим длину всей окружности C и диаметр D. Разделим одно на другое."
               isHighlighted={activeHighlight?.type === 'ratio' && activeHighlight.kind === 'pi'}
-              onMouseEnter={() => onHoverHighlight({ type: 'ratio', kind: 'pi' })}
-              onMouseLeave={() => onHoverHighlight(null)}
+              onMouseEnter={() => onHoverHighlight({ type: 'ratio', kind: 'pi' }, 'textbook')}
+              onMouseLeave={() => onHoverHighlight(null, 'textbook')}
               methodTab={methodTab}
               classicalBlock={
                 <div className="space-y-3">
@@ -954,7 +959,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
                   </div>
 
                   <button
-                    onClick={() => onHoverHighlight({ type: 'ratio', kind: 'pi' })}
+                    onClick={() => onHoverHighlight({ type: 'ratio', kind: 'pi' }, 'textbook')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition shadow-xs"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -1082,7 +1087,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
                       </span>
                     </div>
                     <button
-                      onClick={() => onHoverHighlight({ type: 'ratio', kind: 'radian' })}
+                      onClick={() => onHoverHighlight({ type: 'ratio', kind: 'radian' }, 'textbook')}
                       className="shrink-0 bg-slate-950 text-white px-2.5 py-1 rounded-md text-[11px] font-bold"
                     >
                       Подсветить
@@ -1094,7 +1099,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
                       🟡 <strong>Длина дуги s меньше радиуса R</strong> (s/R = {radianRatio.toFixed(2)} &lt; 1). Двигайте точку B дальше по окружности!
                     </span>
                     <button
-                      onClick={() => onHoverHighlight({ type: 'ratio', kind: 'radian' })}
+                      onClick={() => onHoverHighlight({ type: 'ratio', kind: 'radian' }, 'textbook')}
                       className="shrink-0 bg-emerald-800 hover:bg-emerald-700 text-white px-2 py-1 rounded text-[11px] font-semibold"
                     >
                       Подсветить дугу и радиус
@@ -1106,7 +1111,7 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
                       🔵 <strong>Длина дуги s больше радиуса R</strong> (s/R = {radianRatio.toFixed(2)} &gt; 1). Верните точку B немного назад!
                     </span>
                     <button
-                      onClick={() => onHoverHighlight({ type: 'ratio', kind: 'radian' })}
+                      onClick={() => onHoverHighlight({ type: 'ratio', kind: 'radian' }, 'textbook')}
                       className="shrink-0 bg-emerald-800 hover:bg-emerald-700 text-white px-2 py-1 rounded text-[11px] font-semibold"
                     >
                       Подсветить дугу и радиус
@@ -1121,8 +1126,8 @@ export const InteractiveTextbook: React.FC<InteractiveTextbookProps> = ({
               categoryBadge="9.1. Геометрическое определение"
               description="1 радиан — это центральный угол, который опирается на дугу, длина которой равна радиусу окружности (s = R)."
               isHighlighted={activeHighlight?.type === 'ratio' && activeHighlight.kind === 'radian'}
-              onMouseEnter={() => onHoverHighlight({ type: 'ratio', kind: 'radian' })}
-              onMouseLeave={() => onHoverHighlight(null)}
+              onMouseEnter={() => onHoverHighlight({ type: 'ratio', kind: 'radian' }, 'textbook')}
+              onMouseLeave={() => onHoverHighlight(null, 'textbook')}
               methodTab={methodTab}
               classicalBlock={
                 <div className="space-y-3">

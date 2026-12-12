@@ -5,3 +5,4 @@ export * from './types';
 export * from './planeClone';
 export * from './pgsPlane2Adapter';
 export * from './sessionDispatcher';
+export * from './standSessionController';

@@ -4,12 +4,13 @@ import {
   GeometryTransition,
   GeometryDelta,
   GeometryTrace,
+  TriangleClass,
   VertexId,
   StructuralInvariantDefinition,
   StructuralInvariantStatus,
-  InvariantEvidence,
 } from '../types';
 import { computeGeometryBase } from './geometryState';
+import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE } from './geometryIntersections';
 
 /**
  * Canonical dynamic structural invariants
@@ -261,28 +262,94 @@ export function createGeometrySnapshot(
   source: GeometrySource,
   timestamp: number = Date.now()
 ): GeometrySnapshot {
+  const validInputs =
+    Boolean(source?.pointsU) &&
+    Number.isFinite(source.pointsU.A) &&
+    Number.isFinite(source.pointsU.B) &&
+    Number.isFinite(source.pointsU.C) &&
+    Number.isFinite(source.R) &&
+    source.R > GEOMETRY_MIN_ABSOLUTE_TOLERANCE &&
+    Number.isFinite(source.scale) &&
+    source.scale > 0;
+
+  if (!validInputs) {
+    return {
+      timestamp,
+      source: {
+        pointsU: { ...(source?.pointsU ?? { A: 0, B: 0, C: 0 }) },
+        R: source?.R ?? 0,
+        scale: source?.scale ?? 1,
+        onBoundary: source?.onBoundary ? { ...source.onBoundary } : undefined,
+      },
+      arcs: { AB: 0, BC: 0, CA: 0 },
+      angles: { A: 0, B: 0, C: 0 },
+      chords: { AB: 0, BC: 0, CA: 0 },
+      area: 0,
+      perimeter: 0,
+      classification: 'degenerate',
+      isDegenerate: true,
+      anglesValid: false,
+      degeneracyReason: 'Невалидные параметры окружности или координат вершин',
+    };
+  }
+
   const base = computeGeometryBase(source.pointsU, source.R);
 
   const arcAB = base.arcs.AB.fraction;
   const arcBC = base.arcs.BC.fraction;
   const arcCA = base.arcs.CA.fraction;
 
+  const chordAB = 2 * source.R * Math.sin(arcAB * Math.PI);
+  const chordBC = 2 * source.R * Math.sin(arcBC * Math.PI);
+  const chordCA = 2 * source.R * Math.sin(arcCA * Math.PI);
+  const perimeter = chordAB + chordBC + chordCA;
+
+  const chordTol = Math.max(GEOMETRY_MIN_ABSOLUTE_TOLERANCE, source.R * 1e-8);
+  const isCoincident =
+    arcAB < 1e-6 ||
+    arcBC < 1e-6 ||
+    arcCA < 1e-6 ||
+    chordAB <= chordTol ||
+    chordBC <= chordTol ||
+    chordCA <= chordTol;
+
+  if (isCoincident) {
+    return {
+      timestamp,
+      source: {
+        pointsU: { ...source.pointsU },
+        R: source.R,
+        scale: source.scale,
+        onBoundary: source.onBoundary ? { ...source.onBoundary } : undefined,
+      },
+      arcs: { AB: arcAB, BC: arcBC, CA: arcCA },
+      angles: { A: 0, B: 0, C: 0 },
+      chords: { AB: chordAB, BC: chordBC, CA: chordCA },
+      area: 0,
+      perimeter,
+      classification: 'degenerate',
+      isDegenerate: true,
+      anglesValid: false,
+      degeneracyReason: 'Совпадающие вершины треугольника',
+    };
+  }
+
   // Inscribed Angle Theorem (opposite arc)
   const angleA = arcBC * 180;
   const angleB = arcCA * 180;
   const angleC = arcAB * 180;
 
-  // Exact chord lengths via circle relationship: 2R * sin(arc * pi)
-  const chordAB = 2 * source.R * Math.sin(arcAB * Math.PI);
-  const chordBC = 2 * source.R * Math.sin(arcBC * Math.PI);
-  const chordCA = 2 * source.R * Math.sin(arcCA * Math.PI);
-
-  const perimeter = chordAB + chordBC + chordCA;
-  const s = perimeter / 2;
-  const area = Math.sqrt(Math.max(0, s * (s - chordAB) * (s - chordBC) * (s - chordCA)));
+  const scaleMax = Math.max(chordAB, chordBC, chordCA);
+  const a = chordBC / scaleMax;
+  const b = chordCA / scaleMax;
+  const c = chordAB / scaleMax;
+  const sNorm = (a + b + c) / 2;
+  const rawArea =
+    Math.sqrt(Math.max(0, sNorm * (sNorm - a) * (sNorm - b) * (sNorm - c))) * scaleMax * scaleMax;
+  const area = Number.isFinite(rawArea) ? rawArea : 0;
 
   const maxArc = Math.max(arcAB, arcBC, arcCA);
-  let classification: 'acute' | 'right' | 'obtuse' = 'acute';
+  let classification: TriangleClass = 'acute';
   if (Math.abs(maxArc - 0.5) < 0.008) {
     classification = 'right';
   } else if (maxArc > 0.5) {
@@ -303,6 +370,8 @@ export function createGeometrySnapshot(
     area,
     perimeter,
     classification,
+    isDegenerate: false,
+    anglesValid: true,
   };
 }
 
@@ -378,6 +447,26 @@ export function buildAngleTrace(
   const centralDeg = arcFraction * 360;
   const inscribedDeg = snapshot.angles[vertexId];
 
+  if (snapshot.isDegenerate || snapshot.anglesValid === false || snapshot.classification === 'degenerate') {
+    return {
+      target: `Угол ${vertexId}`,
+      finalValue: 'Не определён (вырожд.)',
+      steps: [
+        {
+          stepNumber: 1,
+          from: `Вершины ${arcVertices}`,
+          relation: 'вырожденная конфигурация',
+          operation: 'проверка различимости',
+          to: `Угол ${vertexId}`,
+          value: '—',
+          explanation:
+            snapshot.degeneracyReason ||
+            'Вершины треугольника совпадают, поэтому вписанный угол не определён.',
+        },
+      ],
+    };
+  }
+
   return {
     target: `Угол ${vertexId}`,
     finalValue: `${inscribedDeg.toFixed(1)}°`,
@@ -423,7 +512,7 @@ export function buildRadianTrace(
   const fraction = snapshot.arcs[arcKey];
   const R_mm = snapshot.source.R * snapshot.source.scale;
   const s_mm = fraction * 2 * Math.PI * R_mm;
-  const radians = s_mm / R_mm;
+  const radians = R_mm > 0 ? s_mm / R_mm : 0;
   const isOneRadian = Math.abs(radians - 1.0) < 0.05;
 
   return {

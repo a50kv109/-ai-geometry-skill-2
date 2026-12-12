@@ -5,7 +5,7 @@
 // 2. Read-only, transient projection over existing geometry state.
 // 3. Structured tabular human view, AI context copy, and Excel/CSV download.
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Table,
   FileSpreadsheet,
@@ -37,17 +37,34 @@ import {
   serializeConfigurationToJson,
   serializeConfigurationToTsv,
 } from '../../engines/configuration';
+import { PlaneId } from '../../engines/research/types';
+import {
+  SemanticId,
+  ViewSource,
+  resolveSemanticIdFromGeometryId,
+  toConfigRecordId,
+} from '../../engines/viewport/semanticIdentity';
 
 interface GeometryConfigurationPanelProps {
   geometryState: FullGeometryState;
   scale: number;
   onStateUpdate?: (newState: FullGeometryState) => void;
+  activePlane?: PlaneId;
+  selectedSemanticId?: SemanticId | null;
+  hoveredSemanticId?: SemanticId | null;
+  onSelectEntity?: (semanticId: SemanticId | null, source: ViewSource) => void;
+  onHoverEntity?: (semanticId: SemanticId | null, source: ViewSource) => void;
 }
 
 export const GeometryConfigurationPanel: React.FC<GeometryConfigurationPanelProps> = ({
   geometryState,
   scale,
   onStateUpdate,
+  activePlane = 'PLANE_1',
+  selectedSemanticId = null,
+  hoveredSemanticId = null,
+  onSelectEntity,
+  onHoverEntity,
 }) => {
   const [passportMode, setPassportMode] = useState<'native' | 'pgs'>('native');
 
@@ -62,6 +79,21 @@ export const GeometryConfigurationPanel: React.FC<GeometryConfigurationPanelProp
   const [selectedKind, setSelectedKind] = useState<ConfigurationEntityKind | 'ALL'>('ALL');
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const [copiedAction, setCopiedAction] = useState<string | null>(null);
+
+  const matchedRecordId = useMemo(
+    () => toConfigRecordId(selectedSemanticId, activePlane),
+    [selectedSemanticId, activePlane]
+  );
+  const hoveredRecordId = useMemo(
+    () => toConfigRecordId(hoveredSemanticId, activePlane),
+    [hoveredSemanticId, activePlane]
+  );
+
+  useEffect(() => {
+    if (matchedRecordId) {
+      setExpandedRecordId(matchedRecordId);
+    }
+  }, [matchedRecordId]);
 
   // Filtered records
   const filteredRecords = useMemo(() => {
@@ -386,6 +418,13 @@ export const GeometryConfigurationPanel: React.FC<GeometryConfigurationPanelProp
                 <tbody className="divide-y divide-slate-100">
                   {filteredRecords.map((rec) => {
                     const isExpanded = expandedRecordId === rec.id;
+                    const recSemanticId = resolveSemanticIdFromGeometryId(
+                      rec.id,
+                      geometryState,
+                      activePlane
+                    );
+                    const isSelected = matchedRecordId === rec.id;
+                    const isHovered = hoveredRecordId === rec.id;
                     const metricsPreview = Object.entries(rec.metrics)
                       .slice(0, 2)
                       .map(([k, v]) => `${k}: ${v}`)
@@ -394,10 +433,28 @@ export const GeometryConfigurationPanel: React.FC<GeometryConfigurationPanelProp
                     return (
                       <React.Fragment key={rec.id}>
                         <tr
+                          id={`configRecordRow-${rec.id}`}
+                          data-semantic-id={recSemanticId || undefined}
+                          aria-selected={isSelected}
                           className={`hover:bg-slate-50/80 cursor-pointer transition ${
-                            isExpanded ? 'bg-indigo-50/30' : ''
+                            isSelected
+                              ? 'bg-indigo-100/75 ring-1 ring-inset ring-indigo-300'
+                              : isHovered
+                              ? 'bg-indigo-50/60'
+                              : isExpanded
+                              ? 'bg-indigo-50/30'
+                              : ''
                           }`}
-                          onClick={() => setExpandedRecordId(isExpanded ? null : rec.id)}
+                          onMouseEnter={() =>
+                            recSemanticId && onHoverEntity?.(recSemanticId, 'config_panel')
+                          }
+                          onMouseLeave={() => onHoverEntity?.(null, 'config_panel')}
+                          onClick={() => {
+                            setExpandedRecordId(isExpanded ? null : rec.id);
+                            if (recSemanticId) {
+                              onSelectEntity?.(recSemanticId, 'config_panel');
+                            }
+                          }}
                         >
                           <td className="p-2.5 text-slate-400">
                             {isExpanded ? (
@@ -431,6 +488,14 @@ export const GeometryConfigurationPanel: React.FC<GeometryConfigurationPanelProp
                         {isExpanded && (
                           <tr className="bg-slate-50/70 border-b border-indigo-100">
                             <td colSpan={8} className="p-3.5 space-y-2.5 text-xs">
+                              {recSemanticId && (
+                                <div className="flex items-center gap-2 text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-indigo-100">
+                                  <span className="font-semibold text-slate-500">SemanticId:</span>
+                                  <span className="px-2 py-0.5 rounded bg-slate-900 text-indigo-200 font-mono font-semibold text-[10px]">
+                                    {recSemanticId}
+                                  </span>
+                                </div>
+                              )}
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                 {/* Parameters */}
                                 <div className="p-2.5 rounded-lg bg-white border border-slate-200">

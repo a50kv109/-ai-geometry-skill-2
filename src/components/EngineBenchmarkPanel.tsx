@@ -37,10 +37,17 @@ export const EngineBenchmarkPanel: React.FC<EngineBenchmarkPanelProps> = ({
   } | null>(null);
   const [showInvariants, setShowInvariants] = useState(false);
 
-  // Compute differences for VERIFY
+  // Compute differences for VERIFY using scale-aware tolerance
   const areaDiff = Math.abs(classicalResult.area - matrixResult.area);
   const perimeterDiff = Math.abs(classicalResult.perimeter - matrixResult.perimeter);
-  const isMatch = areaDiff < 0.2 && perimeterDiff < 0.2;
+  const areaTol = Math.max(0.2, Math.max(1, classicalResult.area, matrixResult.area) * 1e-6);
+  const perimTol = Math.max(0.2, Math.max(1, classicalResult.perimeter, matrixResult.perimeter) * 1e-6);
+  const isMatch =
+    classicalResult.classification === matrixResult.classification &&
+    Number.isFinite(areaDiff) &&
+    Number.isFinite(perimeterDiff) &&
+    areaDiff <= areaTol &&
+    perimeterDiff <= perimTol;
 
   // Geometry Invariants Audit
   const snapshot = useMemo(
