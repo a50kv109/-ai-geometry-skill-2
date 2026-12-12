@@ -7,17 +7,21 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./src/headless/index.ts",
-      "default": "./src/headless/index.ts"
+      "types": "./dist/headless/index.d.ts",
+      "import": "./dist/headless/index.js",
+      "default": "./dist/headless/index.js"
     },
     "./contracts": {
-      "types": "./src/contracts/index.ts",
-      "default": "./src/contracts/index.ts"
+      "types": "./dist/contracts/index.d.ts",
+      "import": "./dist/contracts/index.js",
+      "default": "./dist/contracts/index.js"
     }
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run build:pkg && vite build",
+    "build:pkg": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build:pkg",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

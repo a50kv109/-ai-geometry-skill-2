@@ -1,0 +1,51 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "./dist",
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": false
+  },
+  "include": [
+    "src/types.ts",
+    "src/headless/**/*.ts",
+    "src/contracts/**/*.ts",
+    "src/engines/constructionCore.ts",
+    "src/engines/geometryState.ts",
+    "src/engines/geometryIntersections.ts",
+    "src/engines/dependencyRecomputer.ts",
+    "src/engines/perpendicularLine.ts",
+    "src/engines/parallelLine.ts",
+    "src/engines/angleBisector.ts",
+    "src/engines/perpendicularBisector.ts",
+    "src/engines/parametricAngleSolver.ts",
+    "src/engines/invariants.ts",
+    "src/engines/temporalObserver.ts",
+    "src/engines/pgs/**/*.ts",
+    "src/engines/configuration/**/*.ts",
+    "src/engines/research/**/*.ts",
+    "src/utils/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/tests/**/*",
+    "src/engines/viewport/**/*",
+    "src/engines/classicalEngine.ts",
+    "src/engines/matrixEngine.ts",
+    "src/engines/geometryHistory.ts",
+    "src/engines/project/**/*",
+    "src/engines/semantic/**/*",
+    "src/components/**/*",
+    "src/presentation/**/*",
+    "src/i18n/**/*",
+    "src/App.tsx",
+    "src/main.tsx"
+  ]
+}
