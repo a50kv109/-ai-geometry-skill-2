@@ -2,10 +2,10 @@
 // Pure functions for computing derived chord <-> arc and central angle relations.
 // Reads canonical state, performs ZERO mutations, and does NOT introduce persistent Arc entities.
 
-import { FullGeometryState } from '../constructionCore';
-import { computeGeometryBase } from '../geometryState';
-import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE, getScaleAwareTolerance, isPointOnCircle } from '../geometryIntersections';
-import { DerivedChordArcRelation, CentralInscribedAngleRelation } from './researchTypes';
+import { FullGeometryState } from '../constructionCore.js';
+import { computeGeometryBase } from '../geometryState.js';
+import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE, getScaleAwareTolerance, isPointOnCircle } from '../geometryIntersections.js';
+import { DerivedChordArcRelation, CentralInscribedAngleRelation } from './researchTypes.js';
 
 const EPSILON = 1e-4;
 

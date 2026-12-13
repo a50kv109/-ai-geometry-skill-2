@@ -6,9 +6,9 @@
 // 3. Remaining circle fraction is distributed proportionally between adjacent arcs.
 // 4. Returns next pointsU and calculated angles, or structured error if input is invalid/degenerate.
 
-import { VertexId } from '../types';
+import { VertexId } from '../types.js';
 export type { VertexId };
-import { normalizeU } from './geometryState';
+import { normalizeU } from './geometryState.js';
 
 export interface TargetAngleSolveResult {
   readonly success: boolean;

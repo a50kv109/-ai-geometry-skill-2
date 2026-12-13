@@ -8,9 +8,9 @@ import {
   VertexId,
   StructuralInvariantDefinition,
   StructuralInvariantStatus,
-} from '../types';
-import { computeGeometryBase } from './geometryState';
-import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE } from './geometryIntersections';
+} from '../types.js';
+import { computeGeometryBase } from './geometryState.js';
+import { GEOMETRY_MIN_ABSOLUTE_TOLERANCE } from './geometryIntersections.js';
 
 /**
  * Canonical dynamic structural invariants

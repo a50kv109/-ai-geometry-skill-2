@@ -1,8 +1,8 @@
 // src/engines/research/types.ts
 // Data structures for Plane 1 + Plane 2 Workspace System in Triangle Stand
 
-import { FullGeometryState } from '../constructionCore';
-import { PGS2DPassport, PGSReceiverVerification } from '../pgs/types';
+import { FullGeometryState } from '../constructionCore.js';
+import { PGS2DPassport, PGSReceiverVerification } from '../pgs/types.js';
 
 export type PlaneId = 'PLANE_1' | 'PLANE_2';
 export type Plane2Lifecycle = 'BUILDING' | 'FIXED';

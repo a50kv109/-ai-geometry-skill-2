@@ -10,48 +10,48 @@
 // - 0 circular dependencies with Skill or Stand entrypoints
 
 // Contract versioning & compatibility metadata
-export * from './version';
+export * from './version.js';
 
 // Platform-agnostic Research Port & ACP UI status contracts
-export * from './researchPort';
+export * from './researchPort.js';
 
 // Group C1: Core geometric types (0 kernel re-exports)
-export * from '../types';
+export * from '../types.js';
 
 // Group C2: SSOT Geometry Core & Analytical Solvers
-export * from '../engines/constructionCore';
-export * from '../engines/geometryState';
-export * from '../engines/geometryIntersections';
-export * from '../engines/dependencyRecomputer';
-export * from '../engines/perpendicularLine';
-export * from '../engines/parallelLine';
-export * from '../engines/angleBisector';
-export * from '../engines/perpendicularBisector';
-export * from '../engines/parametricAngleSolver';
-export * from '../engines/invariants';
-export * from '../engines/temporalObserver';
+export * from '../engines/constructionCore.js';
+export * from '../engines/geometryState.js';
+export * from '../engines/geometryIntersections.js';
+export * from '../engines/dependencyRecomputer.js';
+export * from '../engines/perpendicularLine.js';
+export * from '../engines/parallelLine.js';
+export * from '../engines/angleBisector.js';
+export * from '../engines/perpendicularBisector.js';
+export * from '../engines/parametricAngleSolver.js';
+export * from '../engines/invariants.js';
+export * from '../engines/temporalObserver.js';
 
 // Group C3: PGS-2D Zero-Trust Interchange Protocol
-export * from '../engines/pgs/types';
-export * from '../engines/pgs/pgsValidator';
-export * from '../engines/pgs/pgsJsonCodec';
-export * from '../engines/pgs/pgsProjector';
-export * from '../engines/pgs/pgsReceiverVerifier';
-export * from '../engines/pgs/pgsImporter';
+export * from '../engines/pgs/types.js';
+export * from '../engines/pgs/pgsValidator.js';
+export * from '../engines/pgs/pgsJsonCodec.js';
+export * from '../engines/pgs/pgsProjector.js';
+export * from '../engines/pgs/pgsReceiverVerifier.js';
+export * from '../engines/pgs/pgsImporter.js';
 
 // Group C4: Semantic Configuration Projector (GCM-01) & Research Core Models
-export * from '../engines/configuration/types';
-export * from '../engines/configuration/semanticQuantity';
-export * from '../engines/configuration/semanticRelation';
-export * from '../engines/configuration/configurationProjector';
-export * from '../engines/research/types';
-export * from '../engines/research/planeClone';
-export * from '../engines/research/researchTypes';
-export * from '../engines/research/experimentTypes';
-export * from '../engines/research/researchGraphTypes';
-export * from '../engines/research/canonicalRules';
-export * from '../engines/research/constructionTrace';
-export * from '../engines/research/derivedRelations';
-export * from '../engines/research/observationModel';
-export * from '../engines/research/researchGraph';
-export * from '../engines/research/crossExperimentAnalyzer';
+export * from '../engines/configuration/types.js';
+export * from '../engines/configuration/semanticQuantity.js';
+export * from '../engines/configuration/semanticRelation.js';
+export * from '../engines/configuration/configurationProjector.js';
+export * from '../engines/research/types.js';
+export * from '../engines/research/planeClone.js';
+export * from '../engines/research/researchTypes.js';
+export * from '../engines/research/experimentTypes.js';
+export * from '../engines/research/researchGraphTypes.js';
+export * from '../engines/research/canonicalRules.js';
+export * from '../engines/research/constructionTrace.js';
+export * from '../engines/research/derivedRelations.js';
+export * from '../engines/research/observationModel.js';
+export * from '../engines/research/researchGraph.js';
+export * from '../engines/research/crossExperimentAnalyzer.js';

@@ -6,9 +6,9 @@
 // 3. ZERO timestamps, ZERO random identifiers, ZERO mutable state.
 // 4. Single Source of Truth: Projects existing GeometryState + Construction DAG + Research Graph.
 
-import { EpistemicStatus } from '../research/researchTypes';
-import { SemanticQuantity } from './semanticQuantity';
-import { SemanticConstruction, SemanticRelation } from './semanticRelation';
+import { EpistemicStatus } from '../research/researchTypes.js';
+import { SemanticQuantity } from './semanticQuantity.js';
+import { SemanticConstruction, SemanticRelation } from './semanticRelation.js';
 
 /**
  * Geometric entity kind recognized by the configuration view.

@@ -4,15 +4,15 @@
 // Measurement -> Fact -> Observation -> Candidate Invariant -> Known Relation Match -> Verified Invariant.
 // CRITICAL: A Known Relation Match must NOT automatically become a Verified Invariant.
 
-import { FullGeometryState } from '../constructionCore';
-import { computeGeometryBase } from '../geometryState';
+import { FullGeometryState } from '../constructionCore.js';
+import { computeGeometryBase } from '../geometryState.js';
 import {
   evaluateStructuralInvariants,
   CANONICAL_INVARIANT_SUITE,
   DYNAMIC_THALES_INVARIANT,
-} from '../temporalObserver';
-import { createGeometrySnapshot } from '../temporalObserver';
-import { ResearchObservation, DerivedChordArcRelation } from './researchTypes';
+} from '../temporalObserver.js';
+import { createGeometrySnapshot } from '../temporalObserver.js';
+import { ResearchObservation, DerivedChordArcRelation } from './researchTypes.js';
 
 const EPSILON = 1e-4;
 

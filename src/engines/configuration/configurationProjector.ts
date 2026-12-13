@@ -6,11 +6,11 @@
 // 3. ZERO timestamps, ZERO random generators, ZERO mutations.
 // 4. Guaranteed byte-for-byte reproducibility.
 
-import { FullGeometryState, GeometryRole } from '../constructionCore';
-import { deriveChordArcRelations, deriveCentralInscribedRelations } from '../research/derivedRelations';
-import { buildConstructionTrace } from '../research/constructionTrace';
-import { evaluateResearchObservations } from '../research/observationModel';
-import { buildResearchGraph } from '../research/researchGraph';
+import { FullGeometryState, GeometryRole } from '../constructionCore.js';
+import { deriveChordArcRelations, deriveCentralInscribedRelations } from '../research/derivedRelations.js';
+import { buildConstructionTrace } from '../research/constructionTrace.js';
+import { evaluateResearchObservations } from '../research/observationModel.js';
+import { buildResearchGraph } from '../research/researchGraph.js';
 import {
   ConfigurationCategory,
   ConfigurationEntityKind,
@@ -21,13 +21,13 @@ import {
   ConfigurationTopologyNode,
   ConfigurationViewOptions,
   GeometryConfigurationView,
-} from './types';
-import { EpistemicStatus } from '../research/researchTypes';
+} from './types.js';
+import { EpistemicStatus } from '../research/researchTypes.js';
 import {
   extractSemanticQuantities,
   findSemanticQuantitiesByEntity,
   SemanticQuantity,
-} from './semanticQuantity';
+} from './semanticQuantity.js';
 import {
   extractSemanticConstructions,
   extractSemanticRelations,
@@ -35,7 +35,7 @@ import {
   findSemanticRelationsByEntity,
   SemanticConstruction,
   SemanticRelation,
-} from './semanticRelation';
+} from './semanticRelation.js';
 
 /**
  * Pure function: Builds an immutable, unified GeometryConfigurationView DTO from existing geometry state.

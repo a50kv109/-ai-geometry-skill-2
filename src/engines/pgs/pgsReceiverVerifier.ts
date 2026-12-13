@@ -2,7 +2,7 @@
 // Independent Receiver Verification Module for Receiving Stand
 // Complies with "SOURCE CLAIM != RECEIVER VERIFICATION" rule.
 
-import { PGS2DPassport, PGSReceiverVerification, PGSVerificationCheck, PGSPoint2D, PGSCircle2D } from './types';
+import { PGS2DPassport, PGSReceiverVerification, PGSVerificationCheck, PGSPoint2D, PGSCircle2D } from './types.js';
 
 export function verifyPgsPassportAsReceiver(passport: PGS2DPassport): PGSReceiverVerification {
   const checks: PGSVerificationCheck[] = [];

@@ -6,9 +6,9 @@
 // 3. Topology and provenance provide evidence for verification; proof requires a verified rule/axiom whose preconditions are deterministically satisfied.
 // 4. 100% deterministic: Zero timestamps, zero Math.random(), zero external side-effects.
 
-import { FullGeometryState } from '../constructionCore';
-import { ConstructionTrace } from './researchTypes';
-import { ResearchExperimentResult } from './experimentTypes';
+import { FullGeometryState } from '../constructionCore.js';
+import { ConstructionTrace } from './researchTypes.js';
+import { ResearchExperimentResult } from './experimentTypes.js';
 import {
   EvidenceNode,
   HypothesisNode,
@@ -17,16 +17,16 @@ import {
   ResearchGraphEdge,
   ResearchGraph,
   EpistemicStage,
-} from './researchGraphTypes';
+} from './researchGraphTypes.js';
 import {
   findCanonicalRuleById,
   findCanonicalRuleBySignature,
   CanonicalRuleDefinition,
-} from './canonicalRules';
+} from './canonicalRules.js';
 import {
   extractEvidenceFromExperiment,
   synthesizeHypothesesFromEvidence,
-} from './crossExperimentAnalyzer';
+} from './crossExperimentAnalyzer.js';
 
 /**
  * Deterministically verifies a single hypothesis against the canonical rule suite and geometry state.

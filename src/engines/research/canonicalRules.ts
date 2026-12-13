@@ -5,14 +5,14 @@
 // "Topology and provenance provide evidence for verification;
 // proof requires a verified rule/axiom whose preconditions are deterministically satisfied."
 
-import { FullGeometryState } from '../constructionCore';
-import { computeGeometryBase } from '../geometryState';
-import { ConstructionTrace } from './researchTypes';
+import { FullGeometryState } from '../constructionCore.js';
+import { computeGeometryBase } from '../geometryState.js';
+import { ConstructionTrace } from './researchTypes.js';
 import {
   RelationSignature,
   PreconditionCheckRecord,
   ProvenanceAssistance,
-} from './researchGraphTypes';
+} from './researchGraphTypes.js';
 
 const EPSILON = 1e-4;
 const METRIC_TOL = 0.5;

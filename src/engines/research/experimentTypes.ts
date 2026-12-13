@@ -1,8 +1,8 @@
 // src/engines/research/experimentTypes.ts
 // Data contracts and pure types for Packet #5: Dynamic Geometric Experiment Engine
 
-import { FullGeometryState } from '../constructionCore';
-import { ResearchObservation } from './researchTypes';
+import { FullGeometryState } from '../constructionCore.js';
+import { ResearchObservation } from './researchTypes.js';
 
 /**
  * Identifier for research experiments in the stand.

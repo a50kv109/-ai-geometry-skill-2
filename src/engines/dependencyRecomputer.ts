@@ -10,7 +10,7 @@ import {
   GeometryLine,
   GeometryCircle,
   calculateEuclideanDistance,
-} from './constructionCore';
+} from './constructionCore.js';
 import {
   Point2D,
   distance2D,
@@ -23,7 +23,7 @@ import {
   PreviewGeometryTargetState,
   GEOMETRY_POINT_COINCIDENT_THRESHOLD,
   GEOMETRY_EPSILON,
-} from './geometryIntersections';
+} from './geometryIntersections.js';
 
 export interface MacroGroupInfo {
   groupId: string;

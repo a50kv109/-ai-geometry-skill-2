@@ -1,0 +1,17 @@
+name: Verify package distribution
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  package-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run build
+      - run: bun run verify:package-dist

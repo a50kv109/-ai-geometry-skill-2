@@ -6,13 +6,13 @@
 // 3. ZERO timestamps, ZERO random generators, ZERO mutations.
 // 4. Strict Epistemic Separation: CONSTRUCTED vs DERIVED vs VERIFIED.
 
-import { FullGeometryState } from '../constructionCore';
+import { FullGeometryState } from '../constructionCore.js';
 import {
   GEOMETRY_MIN_ABSOLUTE_TOLERANCE,
   getPointCoincidenceTolerance,
   getScaleAwareTolerance,
   isPointOnCircle,
-} from '../geometryIntersections';
+} from '../geometryIntersections.js';
 
 /**
  * Geometric construction operation types for Semantic Construction Contract (S-02).

@@ -3,10 +3,10 @@
 // Strictly aligns with AI GEOMETRY SKILL CONTRACT v0.3
 // "REASON OUTSIDE. VERIFY INSIDE."
 
-import { FullGeometryState, GeometryProvenance, GeometryPoint, GeometrySegment, GeometryLine, GeometryCircle } from '../engines/constructionCore';
-import { PGS2DPassport } from '../engines/pgs/types';
-import { SemanticQuantity } from '../engines/configuration/semanticQuantity';
-import { SemanticRelation } from '../engines/configuration/semanticRelation';
+import { FullGeometryState, GeometryProvenance, GeometryPoint, GeometrySegment, GeometryLine, GeometryCircle } from '../engines/constructionCore.js';
+import { PGS2DPassport } from '../engines/pgs/types.js';
+import { SemanticQuantity } from '../engines/configuration/semanticQuantity.js';
+import { SemanticRelation } from '../engines/configuration/semanticRelation.js';
 
 export type HeadlessProfile = 'triangle' | 'blank';
 

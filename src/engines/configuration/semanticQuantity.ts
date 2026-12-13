@@ -6,10 +6,10 @@
 // 3. ZERO mutation of Geometry Core: Geometry Core continues returning canonical numerical floats.
 // 4. Guaranteed 100% deterministic, timestamp-free, and read-only.
 
-import { EpistemicStatus } from '../research/researchTypes';
-import { FullGeometryState } from '../constructionCore';
-import { computeGeometryBase } from '../geometryState';
-import { deriveChordArcRelations, deriveCentralInscribedRelations } from '../research/derivedRelations';
+import { EpistemicStatus } from '../research/researchTypes.js';
+import { FullGeometryState } from '../constructionCore.js';
+import { computeGeometryBase } from '../geometryState.js';
+import { deriveChordArcRelations, deriveCentralInscribedRelations } from '../research/derivedRelations.js';
 
 /**
  * Standardized semantic quantity types distinguishing geometric meaning.

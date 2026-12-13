@@ -1,8 +1,8 @@
 // src/engines/pgs/pgsJsonCodec.ts
 // JSON Codec for PGS-2D Passports
 
-import { PGS2DPassport } from './types';
-import { validatePgsPassport, PGSValidationResult } from './pgsValidator';
+import { PGS2DPassport } from './types.js';
+import { validatePgsPassport, PGSValidationResult } from './pgsValidator.js';
 
 export function encodePgsPassportToJson(passport: PGS2DPassport, indent: number = 2): string {
   return JSON.stringify(passport, null, indent);

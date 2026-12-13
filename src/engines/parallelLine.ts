@@ -9,7 +9,7 @@ import {
   GeometryCommand,
   GeometryProvenance,
   dispatchGeometryCommand,
-} from './constructionCore';
+} from './constructionCore.js';
 import {
   Point2D,
   distance2D,
@@ -20,7 +20,7 @@ import {
   ParallelPreviewGeometryTargetState,
   GEOMETRY_POINT_COINCIDENT_THRESHOLD,
   GEOMETRY_EPSILON,
-} from './geometryIntersections';
+} from './geometryIntersections.js';
 
 export type ParallelLineErrorCode =
   | 'OBJECT_NOT_FOUND'

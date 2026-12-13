@@ -2,14 +2,14 @@
 // Single source of geometric truth for constructions and School Mode primitives
 // Complies with Deterministic Geometry Reasoning Stand invariants
 
-import { VertexId } from '../types';
-import { normalizeU } from './geometryState';
-import { recomputeDependentGeometry } from './dependencyRecomputer';
+import { VertexId } from '../types.js';
+import { normalizeU } from './geometryState.js';
+import { recomputeDependentGeometry } from './dependencyRecomputer.js';
 import {
   GEOMETRY_MIN_ABSOLUTE_TOLERANCE,
   isFinitePoint2D,
   isPointOnCircle,
-} from './geometryIntersections';
+} from './geometryIntersections.js';
 
 export type GeometryRole = 'primary' | 'auxiliary';
 

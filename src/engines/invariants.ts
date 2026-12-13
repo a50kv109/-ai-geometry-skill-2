@@ -1,4 +1,4 @@
-import { GeometrySnapshot, EngineResult } from '../types';
+import { GeometrySnapshot, EngineResult } from '../types.js';
 
 export interface InvariantCheckResult {
   readonly name: string;

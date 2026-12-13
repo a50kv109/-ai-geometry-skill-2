@@ -9,12 +9,12 @@ import {
   GeometryLine,
   GeometryCircle,
   GeometryProvenance,
-} from '../constructionCore';
+} from '../constructionCore.js';
 import {
   TriangleResearchSession,
   Plane2WorkspaceState,
   PortableIdentityMapping,
-} from './types';
+} from './types.js';
 
 /**
   Deeply clones a FullGeometryState without shared mutable references.

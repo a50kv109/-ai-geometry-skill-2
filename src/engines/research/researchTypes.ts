@@ -1,8 +1,8 @@
 // src/engines/research/researchTypes.ts
 // Data contracts and type definitions for Packet #4 Research Layer
 
-import { VertexId } from '../../types';
-import { GeometryProvenance, GeometryRole } from '../constructionCore';
+import { VertexId } from '../../types.js';
+import { GeometryProvenance, GeometryRole } from '../constructionCore.js';
 
 /**
  * Derived Chord <-> Minor/Major Arc Relation
