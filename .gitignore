@@ -47,3 +47,10 @@ Thumbs.db
 .vite/
 *.jsonl
 .turbo/
+
+# Only the provider package distribution is versioned. Vite owns dist/ root.
+!/dist/
+dist/*
+!/dist/skill/
+!/dist/skill/**
+/.package-dist-check-*/

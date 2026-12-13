@@ -3,11 +3,13 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "outDir": "./dist",
+    "outDir": "./dist/skill",
     "strict": true,
     "skipLibCheck": true,
     "isolatedModules": true,
@@ -15,24 +17,8 @@
     "noEmit": false
   },
   "include": [
-    "src/types.ts",
-    "src/headless/**/*.ts",
-    "src/contracts/**/*.ts",
-    "src/engines/constructionCore.ts",
-    "src/engines/geometryState.ts",
-    "src/engines/geometryIntersections.ts",
-    "src/engines/dependencyRecomputer.ts",
-    "src/engines/perpendicularLine.ts",
-    "src/engines/parallelLine.ts",
-    "src/engines/angleBisector.ts",
-    "src/engines/perpendicularBisector.ts",
-    "src/engines/parametricAngleSolver.ts",
-    "src/engines/invariants.ts",
-    "src/engines/temporalObserver.ts",
-    "src/engines/pgs/**/*.ts",
-    "src/engines/configuration/**/*.ts",
-    "src/engines/research/**/*.ts",
-    "src/utils/**/*.ts"
+    "src/contracts/index.ts",
+    "src/headless/index.ts"
   ],
   "exclude": [
     "src/**/tests/**/*",

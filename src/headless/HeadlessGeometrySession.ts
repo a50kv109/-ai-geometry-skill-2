@@ -13,7 +13,7 @@ import {
   createDefaultGeometryState,
   dispatchGeometryCommand,
   calculateEuclideanDistance,
-} from '../engines/constructionCore';
+} from '../engines/constructionCore.js';
 import {
   intersectCircleCircle,
   intersectLineCircle,
@@ -22,20 +22,20 @@ import {
   projectPointToLine,
   Point2D,
   GEOMETRY_EPSILON,
-} from '../engines/geometryIntersections';
-import { planPerpendicularLine } from '../engines/perpendicularLine';
-import { planParallelLine } from '../engines/parallelLine';
-import { planAngleBisector } from '../engines/angleBisector';
-import { planPerpendicularBisector } from '../engines/perpendicularBisector';
-import { deepCloneGeometryState } from '../engines/research/planeClone';
-import { extractSemanticQuantities } from '../engines/configuration/semanticQuantity';
-import { extractSemanticRelations } from '../engines/configuration/semanticRelation';
-import { checkGeometryInvariants } from '../engines/invariants';
-import { createGeometrySnapshot } from '../engines/temporalObserver';
-import { buildConfigurationView } from '../engines/configuration/configurationProjector';
-import { projectStateToPgsPassport } from '../engines/pgs/pgsProjector';
-import { importPgsPassport } from '../engines/pgs/pgsImporter';
-import { PGS2DPassport, PGSObject } from '../engines/pgs/types';
+} from '../engines/geometryIntersections.js';
+import { planPerpendicularLine } from '../engines/perpendicularLine.js';
+import { planParallelLine } from '../engines/parallelLine.js';
+import { planAngleBisector } from '../engines/angleBisector.js';
+import { planPerpendicularBisector } from '../engines/perpendicularBisector.js';
+import { deepCloneGeometryState } from '../engines/research/planeClone.js';
+import { extractSemanticQuantities } from '../engines/configuration/semanticQuantity.js';
+import { extractSemanticRelations } from '../engines/configuration/semanticRelation.js';
+import { checkGeometryInvariants } from '../engines/invariants.js';
+import { createGeometrySnapshot } from '../engines/temporalObserver.js';
+import { buildConfigurationView } from '../engines/configuration/configurationProjector.js';
+import { projectStateToPgsPassport } from '../engines/pgs/pgsProjector.js';
+import { importPgsPassport } from '../engines/pgs/pgsImporter.js';
+import { PGS2DPassport, PGSObject } from '../engines/pgs/types.js';
 import {
   HeadlessSessionOptions,
   CompactActionResponse,
@@ -51,7 +51,7 @@ import {
   GSACertifiedClaim,
   GSAProvenanceRecord,
   GSAMeasurementRecord,
-} from './types';
+} from './types.js';
 
 export class HeadlessGeometrySession {
   private state: FullGeometryState;

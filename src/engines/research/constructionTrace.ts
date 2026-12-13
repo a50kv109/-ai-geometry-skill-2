@@ -2,8 +2,8 @@
 // Deterministic structural/topological ConstructionTrace reconstruction.
 // CRITICAL: This is a structural dependency graph reconstruction, NOT an exact historical event log.
 
-import { FullGeometryState } from '../constructionCore';
-import { ConstructionTrace, StructuralTraceNode, ConstructionGroupSummary } from './researchTypes';
+import { FullGeometryState } from '../constructionCore.js';
+import { ConstructionTrace, StructuralTraceNode, ConstructionGroupSummary } from './researchTypes.js';
 
 /**
  * Reconstructs a deterministic structural and topological trace of all geometric entities.

@@ -8,7 +8,7 @@ import {
   GeometryCommand,
   GeometryProvenance,
   dispatchGeometryCommand,
-} from './constructionCore';
+} from './constructionCore.js';
 import {
   intersectCircleCircle,
   distance2D,
@@ -17,7 +17,7 @@ import {
   GEOMETRY_EPSILON,
   GEOMETRY_POINT_COINCIDENT_THRESHOLD,
   Point2D,
-} from './geometryIntersections';
+} from './geometryIntersections.js';
 
 export type AngleBisectorErrorCode =
   | 'POINT_NOT_FOUND'

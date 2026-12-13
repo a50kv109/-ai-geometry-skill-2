@@ -2,8 +2,8 @@
 // Projects FullGeometryState (SSOT) into Canonical PGS-2D Passport
 // Complies with "One Geometry, Many Clients", EXACT_STATE transferMode, and Portable Identity rules
 
-import { FullGeometryState } from '../constructionCore';
-import { computeGeometryBase } from '../geometryState';
+import { FullGeometryState } from '../constructionCore.js';
+import { computeGeometryBase } from '../geometryState.js';
 import {
   PGS2DPassport,
   PGSPoint2D,
@@ -14,7 +14,7 @@ import {
   PGSPolygonTopology,
   PGSRelation,
   PGSMeasurement,
-} from './types';
+} from './types.js';
 
 export interface PGSProjectorOptions {
   standId?: string;

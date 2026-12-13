@@ -1,4 +1,4 @@
-import { VertexId, VertexPoint, ArcInfo } from '../types';
+import { VertexId, VertexPoint, ArcInfo } from '../types.js';
 export type { VertexId, VertexPoint, ArcInfo };
 
 export function normalizeU(u: number): number {
@@ -183,11 +183,11 @@ export function computeGeometryBase(pointsU: { A: number; B: number; C: number }
   };
 }
 
-export * from './constructionCore';
-export * from './geometryIntersections';
-export * from './perpendicularBisector';
-export * from './angleBisector';
-export * from './perpendicularLine';
-export * from './parallelLine';
-export * from './dependencyRecomputer';
-export * from './parametricAngleSolver';
+export * from './constructionCore.js';
+export * from './geometryIntersections.js';
+export * from './perpendicularBisector.js';
+export * from './angleBisector.js';
+export * from './perpendicularLine.js';
+export * from './parallelLine.js';
+export * from './dependencyRecomputer.js';
+export * from './parametricAngleSolver.js';

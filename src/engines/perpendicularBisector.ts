@@ -8,8 +8,8 @@ import {
   GeometryCommand,
   GeometryProvenance,
   dispatchGeometryCommand,
-} from './constructionCore';
-import { intersectCircleCircle } from './geometryIntersections';
+} from './constructionCore.js';
+import { intersectCircleCircle } from './geometryIntersections.js';
 
 export type PerpendicularBisectorErrorCode =
   | 'POINTS_COINCIDENT'

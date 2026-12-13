@@ -4,14 +4,14 @@
 // 1. Zero side effects, zero timestamps, zero random identifiers.
 // 2. Strict epistemic boundary: Aggregated evidence or pattern match NEVER auto-promotes to VERIFIED_INVARIANT.
 
-import { ResearchExperimentResult, ExperimentStep } from './experimentTypes';
+import { ResearchExperimentResult, ExperimentStep } from './experimentTypes.js';
 import {
   EvidenceNode,
   HypothesisNode,
   RelationSignature,
   EpistemicStage,
-} from './researchGraphTypes';
-import { findCanonicalRuleBySignature } from './canonicalRules';
+} from './researchGraphTypes.js';
+import { findCanonicalRuleBySignature } from './canonicalRules.js';
 
 /**
  * Normalizes an experiment step / comparison into structured evidence nodes.

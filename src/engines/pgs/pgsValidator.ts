@@ -1,7 +1,7 @@
 // src/engines/pgs/pgsValidator.ts
 // Canonical Schema & Structure Validator for PGS-2D Passports
 
-import { PGS2DPassport } from './types';
+import { PGS2DPassport } from './types.js';
 
 export interface ValidationIssue {
   code: string;

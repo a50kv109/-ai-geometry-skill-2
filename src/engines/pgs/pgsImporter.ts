@@ -2,12 +2,12 @@
 // Importer and Geometry State Reconstructor for PGS-2D Passports
 // Complies with Transactional Import and Receiver Verification rules
 
-import { FullGeometryState, createDefaultGeometryState } from '../constructionCore';
-import { normalizeU } from '../geometryState';
-import { recomputeDependentGeometry } from '../dependencyRecomputer';
-import { PGS2DPassport, PGSPoint2D, PGSCircle2D, PGSReceiverVerification } from './types';
-import { decodePgsPassportFromJson } from './pgsJsonCodec';
-import { verifyPgsPassportAsReceiver } from './pgsReceiverVerifier';
+import { FullGeometryState, createDefaultGeometryState } from '../constructionCore.js';
+import { normalizeU } from '../geometryState.js';
+import { recomputeDependentGeometry } from '../dependencyRecomputer.js';
+import { PGS2DPassport, PGSPoint2D, PGSCircle2D, PGSReceiverVerification } from './types.js';
+import { decodePgsPassportFromJson } from './pgsJsonCodec.js';
+import { verifyPgsPassportAsReceiver } from './pgsReceiverVerifier.js';
 
 export interface PGSImportResult {
   success: boolean;
